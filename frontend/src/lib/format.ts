@@ -10,6 +10,24 @@ export function formatCountdown(seconds: number): string {
   return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
+/** Calendar-style parts in the venue's time zone, e.g. { month: 'DEC', day: '31', time: 'Thu · 9:00 PM' }. */
+export function formatDateParts(iso: string, timeZone: string) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    weekday: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone,
+  }).formatToParts(new Date(iso));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
+  return {
+    month: part('month').toUpperCase(),
+    day: part('day'),
+    time: `${part('weekday')} · ${part('hour')}:${part('minute')} ${part('dayPeriod')}`,
+  };
+}
+
 // Always names the time zone, so users anywhere know which clock a time is in.
 // Without `timeZone` it uses the user's own zone.
 export function formatDateTime(iso: string, options: { timeZone?: string; locale?: string } = {}): string {

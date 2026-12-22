@@ -5,10 +5,13 @@ export const bookingId = '5c8a1e2f-3b4d-4c6e-8f9a-0b1c2d3e4f5a';
 
 export const eventDetails: EventDetails = {
   id: eventId,
-  name: 'Summer Lights Festival',
-  venue: 'Madison Square Garden, New York',
+  name: "New Year's Eve Countdown Live",
+  venue: 'Brooklyn Pier Arena',
+  city: 'New York, USA',
   timezone: 'America/New_York',
-  startsAt: '2027-07-15T23:30:00.000Z',
+  startsAt: '2027-01-01T02:00:00.000Z',
+  description: 'Ring in 2027 with three stages of live music.',
+  imageUrl: '/images/events/nye-new-york.jpg',
   maxTicketsPerTier: 10,
   tiers: [
     { code: 'VIP', name: 'VIP', priceCents: 10_000, totalQuantity: 100, availableQuantity: 3 },

@@ -9,6 +9,7 @@ import { AvailableTickets } from '../components/AvailableTickets';
 import { Button } from '../components/Button';
 import { OrderSummary } from '../components/OrderSummary';
 import { QuantityStepper } from '../components/QuantityStepper';
+import { EventImage } from '../components/EventImage';
 import { EventTime } from '../components/EventTime';
 import { ErrorState, Loading } from '../components/QueryStatus';
 import { formatMoney } from '../lib/format';
@@ -99,10 +100,15 @@ export function EventPage() {
         ← All concerts
       </Link>
       <header className={styles.header}>
+        <EventImage src={event.data.imageUrl} className={styles.hero} />
         <h1>{event.data.name}</h1>
-        <p>
-          {event.data.venue} · <EventTime startsAt={event.data.startsAt} timezone={event.data.timezone} />
+        <p className={styles.where}>
+          {event.data.venue}, {event.data.city}
         </p>
+        <p>
+          <EventTime startsAt={event.data.startsAt} timezone={event.data.timezone} />
+        </p>
+        {event.data.description && <p className={styles.description}>{event.data.description}</p>}
       </header>
 
       <div className={styles.layout}>

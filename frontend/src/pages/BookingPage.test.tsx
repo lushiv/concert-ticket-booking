@@ -1,11 +1,14 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../App';
-import { bookingId, pendingBooking } from '../test/fixtures';
+import { bookingId, eventDetails, eventId, pendingBooking } from '../test/fixtures';
 import { renderWithProviders } from '../test/render';
 import { server } from '../test/server';
+
+// Checkout and confirmation also show which concert the booking is for.
+beforeEach(() => server.use(http.get(`*/api/events/${eventId}`, () => HttpResponse.json(eventDetails))));
 
 describe('BookingPage', () => {
   it('shows a declined payment, keeps the hold, and confirms on retry', async () => {

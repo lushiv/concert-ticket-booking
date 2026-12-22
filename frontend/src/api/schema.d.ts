@@ -103,10 +103,14 @@ export interface paths {
                             id: string;
                             name: string;
                             venue: string;
+                            city: string;
                             /** @description IANA time zone of the venue, e.g. America/New_York */
                             timezone: string;
                             /** Format: date-time */
                             startsAt: string;
+                            description: string;
+                            /** @description Event image, 16:9 */
+                            imageUrl: string | null;
                         }[];
                     };
                 };
@@ -150,10 +154,14 @@ export interface paths {
                             id: string;
                             name: string;
                             venue: string;
+                            city: string;
                             /** @description IANA time zone of the venue, e.g. America/New_York */
                             timezone: string;
                             /** Format: date-time */
                             startsAt: string;
+                            description: string;
+                            /** @description Event image, 16:9 */
+                            imageUrl: string | null;
                             /** @description Most tickets of one tier allowed in a single booking */
                             maxTicketsPerTier: number;
                             tiers: {

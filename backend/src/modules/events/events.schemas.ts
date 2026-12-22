@@ -13,18 +13,24 @@ export const eventSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   venue: z.string(),
+  city: z.string(),
   timezone: z.string().describe('IANA time zone of the venue, e.g. America/New_York'),
   startsAt: z.iso.datetime(),
+  description: z.string(),
+  imageUrl: z.string().nullable().describe('Event image, 16:9'),
 });
 
 export const eventListSchema = z.array(eventSchema).meta({
   example: [
     {
       id: exampleEventId,
-      name: 'Summer Lights Festival',
-      venue: 'Madison Square Garden, New York',
+      name: "New Year's Eve Countdown Live",
+      venue: 'Brooklyn Pier Arena',
+      city: 'New York, USA',
       timezone: 'America/New_York',
-      startsAt: '2027-07-15T23:30:00.000Z',
+      startsAt: '2027-01-01T02:00:00.000Z',
+      description: 'Ring in 2027 with three stages of live music.',
+      imageUrl: '/images/events/nye-new-york.jpg',
     },
   ],
 });
@@ -46,10 +52,13 @@ export const eventDetailsSchema = eventSchema
   .meta({
     example: {
       id: exampleEventId,
-      name: 'Summer Lights Festival',
-      venue: 'Madison Square Garden, New York',
+      name: "New Year's Eve Countdown Live",
+      venue: 'Brooklyn Pier Arena',
+      city: 'New York, USA',
       timezone: 'America/New_York',
-      startsAt: '2027-07-15T23:30:00.000Z',
+      startsAt: '2027-01-01T02:00:00.000Z',
+      description: 'Ring in 2027 with three stages of live music.',
+      imageUrl: '/images/events/nye-new-york.jpg',
       maxTicketsPerTier: 10,
       tiers: [
         { code: 'VIP', name: 'VIP', priceCents: 10000, totalQuantity: 100, availableQuantity: 98 },

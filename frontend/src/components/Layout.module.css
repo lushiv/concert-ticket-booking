@@ -21,30 +21,65 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 64px;
+  gap: var(--space-4);
+  min-height: 64px;
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   font-weight: 700;
   font-size: var(--text-lg);
   color: var(--color-text);
   text-decoration: none;
 }
 
+.logo {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: #fff;
+}
+
 .user {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
   font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.user label {
+  display: grid;
+}
+
+.userLabel {
+  font-size: 0.75rem;
   color: var(--color-text-muted);
 }
 
 .user select {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
+  max-width: 220px;
+  padding: 0;
+  border: none;
+  background: transparent;
   color: var(--color-text);
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .main {

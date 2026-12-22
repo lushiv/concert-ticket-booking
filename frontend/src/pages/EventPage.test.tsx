@@ -54,7 +54,7 @@ describe('EventPage', () => {
       }),
       http.get(`*/api/bookings/${bookingId}`, () => HttpResponse.json(pendingBooking())),
     );
-    localStorage.setItem('currentUser', 'bob');
+    localStorage.setItem('currentUser', 'kenji.tanaka');
 
     renderWithProviders(<App />, { route: `/events/${eventId}` });
     await userEvent.click(await screen.findByRole('button', { name: 'Add one VIP ticket' }));
@@ -70,7 +70,7 @@ describe('EventPage', () => {
         { tier: 'GA', quantity: 1 },
       ],
     });
-    expect(request?.user).toBe('bob');
+    expect(request?.user).toBe('kenji.tanaka');
     expect(request?.key).toMatch(/^[0-9a-f-]{36}$/);
   });
 

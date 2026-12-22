@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { pool } from '../src/db/pool.js';
-import { app, reserve, resetWithEvent } from './helpers.js';
+import { app, reserve, resetWithEvent, ticketCounts } from './helpers.js';
 
 afterAll(async () => {
   await app.close();
@@ -40,6 +40,18 @@ describe('events', () => {
       tickets: [{ id: expect.any(String), tier: 'VIP', seatLabel: 'VIP-0005', priceCents: 10_000 }],
       nextCursor: null,
     });
+  });
+
+  it('seeds past sales as real sold tickets, and new buyers get the next free seats', async () => {
+    const eventId = await resetWithEvent({ VIP: 10, GA: 9 }, { VIP: 0.7, GA: 1 });
+
+    const tiers = (await app.inject({ url: `/api/events/${eventId}` })).json().tiers;
+    expect(tiers.find((tier: { code: string }) => tier.code === 'VIP').availableQuantity).toBe(3);
+    expect(tiers.find((tier: { code: string }) => tier.code === 'GA').availableQuantity).toBe(0);
+    expect(await ticketCounts('VIP')).toEqual({ SOLD: 7, AVAILABLE: 3 });
+
+    const booking = (await reserve(eventId, [{ tier: 'VIP', quantity: 2 }])).json();
+    expect(booking.tickets.map((ticket: { seatLabel: string }) => ticket.seatLabel)).toEqual(['VIP-0008', 'VIP-0009']);
   });
 
   it('returns 404 for an unknown event', async () => {

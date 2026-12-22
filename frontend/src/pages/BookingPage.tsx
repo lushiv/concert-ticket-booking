@@ -7,6 +7,7 @@ import type { Booking } from '../api/types';
 import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
 import { OrderSummary } from '../components/OrderSummary';
+import { EventSummary } from '../components/EventSummary';
 import { ErrorState, Loading } from '../components/QueryStatus';
 import { formatCountdown, formatDateTime, formatMoney } from '../lib/format';
 import { TIER_NAMES } from '../lib/tiers';
@@ -105,6 +106,7 @@ function Checkout({ booking }: { booking: Booking }) {
       </Alert>
 
       <div className={styles.card}>
+        <EventSummary eventId={booking.eventId} />
         <OrderSummary lines={booking.items} totalLabel="Total to pay" />
         <TicketList booking={booking} />
       </div>
@@ -145,6 +147,7 @@ function Confirmation({ booking }: { booking: Booking }) {
         <strong>You're going!</strong> Payment received. Booking reference {shortId(booking.id)}.
       </Alert>
       <div className={styles.card}>
+        <EventSummary eventId={booking.eventId} />
         <OrderSummary lines={booking.items} totalLabel="Total paid" />
         <TicketList booking={booking} />
         {booking.confirmedAt && <p className={styles.muted}>Confirmed {formatDateTime(booking.confirmedAt)}</p>}
@@ -162,6 +165,7 @@ function Ended({ booking, title, text }: { booking: Booking; title: string; text
         <p className={styles.muted}>{text}</p>
       </header>
       <div className={styles.card}>
+        <EventSummary eventId={booking.eventId} />
         <OrderSummary lines={booking.items} />
       </div>
       <Link to={`/events/${booking.eventId}`}>Choose tickets again</Link>

@@ -38,7 +38,7 @@ export const bookingQuery = (bookingId: string) =>
     queryFn: async () =>
       unwrap(
         await api.GET('/api/bookings/{bookingId}', {
-          params: { path: { bookingId }, header: { 'x-user-id': getCurrentUser() } },
+          params: { path: { bookingId }, header: { 'x-user-id': getCurrentUser().id } },
         }),
       ),
   });
@@ -50,7 +50,7 @@ export async function createBooking(input: {
 }) {
   return unwrap(
     await api.POST('/api/bookings', {
-      params: { header: { 'x-user-id': getCurrentUser(), 'idempotency-key': input.idempotencyKey } },
+      params: { header: { 'x-user-id': getCurrentUser().id, 'idempotency-key': input.idempotencyKey } },
       body: { eventId: input.eventId, items: input.items },
     }),
   );
@@ -59,7 +59,7 @@ export async function createBooking(input: {
 export async function payBooking(bookingId: string, outcome: 'SUCCESS' | 'FAILURE') {
   return unwrap(
     await api.POST('/api/bookings/{bookingId}/pay', {
-      params: { path: { bookingId }, header: { 'x-user-id': getCurrentUser() } },
+      params: { path: { bookingId }, header: { 'x-user-id': getCurrentUser().id } },
       body: { outcome },
     }),
   );
@@ -68,7 +68,7 @@ export async function payBooking(bookingId: string, outcome: 'SUCCESS' | 'FAILUR
 export async function cancelBooking(bookingId: string) {
   return unwrap(
     await api.DELETE('/api/bookings/{bookingId}', {
-      params: { path: { bookingId }, header: { 'x-user-id': getCurrentUser() } },
+      params: { path: { bookingId }, header: { 'x-user-id': getCurrentUser().id } },
     }),
   );
 }
