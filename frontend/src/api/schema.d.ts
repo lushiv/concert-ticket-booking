@@ -103,6 +103,8 @@ export interface paths {
                             id: string;
                             name: string;
                             venue: string;
+                            /** @description IANA time zone of the venue, e.g. America/New_York */
+                            timezone: string;
                             /** Format: date-time */
                             startsAt: string;
                         }[];
@@ -148,6 +150,8 @@ export interface paths {
                             id: string;
                             name: string;
                             venue: string;
+                            /** @description IANA time zone of the venue, e.g. America/New_York */
+                            timezone: string;
                             /** Format: date-time */
                             startsAt: string;
                             /** @description Most tickets of one tier allowed in a single booking */

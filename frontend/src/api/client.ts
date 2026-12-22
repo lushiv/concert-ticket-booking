@@ -1,18 +1,10 @@
 import createClient from 'openapi-fetch';
-import { getCurrentUser } from '../lib/current-user';
 import type { paths } from './schema';
 
 export const api = createClient<paths>({
   baseUrl: window.location.origin,
   // Resolve fetch on every call (not once at startup) so test mocks can intercept it.
   fetch: (request) => globalThis.fetch(request),
-});
-
-api.use({
-  onRequest({ request }) {
-    request.headers.set('X-User-Id', getCurrentUser());
-    return request;
-  },
 });
 
 type ErrorBody = { error?: { code?: string; message?: string; details?: Record<string, unknown> } };

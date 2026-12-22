@@ -13,6 +13,7 @@ export const eventSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   venue: z.string(),
+  timezone: z.string().describe('IANA time zone of the venue, e.g. America/New_York'),
   startsAt: z.iso.datetime(),
 });
 
@@ -22,7 +23,8 @@ export const eventListSchema = z.array(eventSchema).meta({
       id: exampleEventId,
       name: 'Summer Lights Festival',
       venue: 'Madison Square Garden, New York',
-      startsAt: '2027-07-15T19:30:00.000Z',
+      timezone: 'America/New_York',
+      startsAt: '2027-07-15T23:30:00.000Z',
     },
   ],
 });
@@ -46,7 +48,8 @@ export const eventDetailsSchema = eventSchema
       id: exampleEventId,
       name: 'Summer Lights Festival',
       venue: 'Madison Square Garden, New York',
-      startsAt: '2027-07-15T19:30:00.000Z',
+      timezone: 'America/New_York',
+      startsAt: '2027-07-15T23:30:00.000Z',
       maxTicketsPerTier: 10,
       tiers: [
         { code: 'VIP', name: 'VIP', priceCents: 10000, totalQuantity: 100, availableQuantity: 98 },

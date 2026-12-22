@@ -5,9 +5,15 @@ export function formatMoney(cents: number): string {
   return usd.format(cents / 100);
 }
 
-// Dates are shown in the user's own locale and time zone, with the zone named, for a global audience.
-export function formatDateTime(iso: string, locale?: string): string {
-  return new Intl.DateTimeFormat(locale, {
+export function formatCountdown(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+// Always names the time zone, so users anywhere know which clock a time is in.
+// Without `timeZone` it uses the user's own zone.
+export function formatDateTime(iso: string, options: { timeZone?: string; locale?: string } = {}): string {
+  return new Intl.DateTimeFormat(options.locale, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -15,5 +21,6 @@ export function formatDateTime(iso: string, locale?: string): string {
     hour: 'numeric',
     minute: '2-digit',
     timeZoneName: 'short',
+    timeZone: options.timeZone,
   }).format(new Date(iso));
 }

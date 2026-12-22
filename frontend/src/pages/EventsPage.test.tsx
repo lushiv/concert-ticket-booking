@@ -10,7 +10,8 @@ const event = {
   id: '9b2f6c1e-4a8d-4f3b-a1c7-3e5d8f0b2a64',
   name: 'Summer Lights Festival',
   venue: 'Madison Square Garden, New York',
-  startsAt: '2027-07-15T19:30:00.000Z',
+  timezone: 'America/New_York',
+  startsAt: '2027-07-15T23:30:00.000Z',
 };
 
 describe('EventsPage', () => {
@@ -39,21 +40,5 @@ describe('EventsPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load events.');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Summer Lights Festival')).toBeInTheDocument();
-  });
-
-  it('sends the mock user on every request', async () => {
-    localStorage.setItem('currentUser', 'bob');
-    let userHeader: string | null = null;
-    server.use(
-      http.get('*/api/events', ({ request }) => {
-        userHeader = request.headers.get('x-user-id');
-        return HttpResponse.json([]);
-      }),
-    );
-
-    renderWithProviders(<EventsPage />);
-
-    expect(await screen.findByText('No concerts on sale right now.')).toBeInTheDocument();
-    expect(userHeader).toBe('bob');
   });
 });

@@ -13,7 +13,15 @@ describe('formatMoney', () => {
 });
 
 describe('formatDateTime', () => {
-  it('includes the time zone so global users know which time is meant', () => {
-    expect(formatDateTime('2027-07-15T19:30:00.000Z', 'en-US')).toMatch(/2027.*(UTC|GMT|[A-Z]{2,4}T)/);
+  it('shows the venue time with its zone name', () => {
+    expect(formatDateTime('2027-07-15T23:30:00.000Z', { timeZone: 'America/New_York', locale: 'en-US' })).toBe(
+      'Thu, Jul 15, 2027, 7:30 PM EDT',
+    );
+  });
+
+  it('shows the same moment in another zone', () => {
+    expect(formatDateTime('2027-07-15T23:30:00.000Z', { timeZone: 'Asia/Kathmandu', locale: 'en-US' })).toBe(
+      'Fri, Jul 16, 2027, 5:15 AM GMT+5:45',
+    );
   });
 });

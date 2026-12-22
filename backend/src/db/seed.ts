@@ -12,8 +12,8 @@ const tiers = [
 export async function createEvent(quantities: TierQuantities): Promise<string> {
   return withTransaction(async (client) => {
     const { rows } = await client.query<{ id: string }>(
-      `INSERT INTO events (name, venue, starts_at)
-       VALUES ('Summer Lights Festival', 'Madison Square Garden, New York', '2027-07-15T19:30:00Z')
+      `INSERT INTO events (name, venue, timezone, starts_at)
+       VALUES ('Summer Lights Festival', 'Madison Square Garden, New York', 'America/New_York', '2027-07-15T23:30:00Z')
        RETURNING id`,
     );
     const eventId = rows[0]!.id;

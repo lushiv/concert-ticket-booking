@@ -6,7 +6,7 @@ type Event = z.infer<typeof eventSchema>;
 
 export async function findEvents(): Promise<Event[]> {
   const { rows } = await pool.query<Event>(
-    `SELECT id, name, venue, starts_at AS "startsAt"
+    `SELECT id, name, venue, timezone, starts_at AS "startsAt"
      FROM events
      ORDER BY starts_at`,
   );
@@ -15,7 +15,7 @@ export async function findEvents(): Promise<Event[]> {
 
 export async function findEventById(eventId: string): Promise<Event | undefined> {
   const { rows } = await pool.query<Event>(
-    `SELECT id, name, venue, starts_at AS "startsAt"
+    `SELECT id, name, venue, timezone, starts_at AS "startsAt"
      FROM events
      WHERE id = $1`,
     [eventId],

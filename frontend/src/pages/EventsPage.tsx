@@ -1,15 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { api, unwrap } from '../api/client';
+import { eventsQuery } from '../api/queries';
+import { EventTime } from '../components/EventTime';
 import { ErrorState, Loading } from '../components/QueryStatus';
-import { formatDateTime } from '../lib/format';
 import styles from './EventsPage.module.css';
 
 export function EventsPage() {
-  const events = useQuery({
-    queryKey: ['events'],
-    queryFn: async () => unwrap(await api.GET('/api/events')),
-  });
+  const events = useQuery(eventsQuery());
 
   if (events.isPending) return <Loading label="Loading events…" />;
   if (events.isError) return <ErrorState message="Could not load events." onRetry={() => events.refetch()} />;
@@ -26,7 +23,9 @@ export function EventsPage() {
               <Link to={`/events/${event.id}`} className={styles.card}>
                 <h2>{event.name}</h2>
                 <p>{event.venue}</p>
-                <p>{formatDateTime(event.startsAt)}</p>
+                <p>
+                  <EventTime startsAt={event.startsAt} timezone={event.timezone} />
+                </p>
               </Link>
             </li>
           ))}
