@@ -17,7 +17,7 @@ Unpaid bookings become \`EXPIRED\` when the hold ends, and their tickets go back
 
 | Header | Needed on | Purpose |
 |---|---|---|
-| \`X-User-Id\` | all \`/api/bookings\` calls | Mocked user, for example \`alice\`. Users only see their own bookings. |
+| \`X-User-Id\` | all \`/api/bookings\` calls | Mocked user, for example \`emma.johnson\`. Users only see their own bookings. |
 | \`Idempotency-Key\` | \`POST /api/bookings\` | A new UUID per booking attempt. Retrying with the same key returns the same booking instead of a second one. |
 
 ## Errors
