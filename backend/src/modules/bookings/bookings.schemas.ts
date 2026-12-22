@@ -4,7 +4,7 @@ import { errorResponse } from '../../shared/errors.js';
 import { tierCodeSchema } from '../events/events.schemas.js';
 
 export const userHeadersSchema = z.looseObject({
-  'x-user-id': z.string().min(1).max(100).meta({ description: 'Mocked user (no auth)', example: 'alice' }),
+  'x-user-id': z.string().min(1).max(100).meta({ description: 'Mocked user (no auth)', example: 'emma.johnson' }),
 });
 
 export const createBookingHeadersSchema = userHeadersSchema.extend({
