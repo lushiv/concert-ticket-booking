@@ -1,0 +1,16 @@
+# Private working files (not part of the submission)
+raw.md
+Take Home Assignment.pdf
+PLAN.md
+
+# Dependencies and build output
+node_modules/
+dist/
+
+# Environment
+.env
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

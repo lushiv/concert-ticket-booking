@@ -1,0 +1,57 @@
+import { randomUUID } from 'node:crypto';
+import { buildApp } from '../src/app.js';
+import { pool } from '../src/db/pool.js';
+import { createEvent, type TierQuantities } from '../src/db/seed.js';
+
+export const app = buildApp();
+
+export async function resetWithEvent(quantities: Partial<TierQuantities>): Promise<string> {
+  await pool.query(
+    'TRUNCATE idempotency_keys, payments, booking_items, tickets, bookings, ticket_tiers, events',
+  );
+  return createEvent({ VIP: 0, FRONT_ROW: 0, GA: 0, ...quantities });
+}
+
+export function reserve(
+  eventId: string,
+  items: { tier: string; quantity: number }[],
+  options: { userId?: string; idempotencyKey?: string } = {},
+) {
+  return app.inject({
+    method: 'POST',
+    url: '/api/bookings',
+    headers: {
+      'x-user-id': options.userId ?? 'alice',
+      'idempotency-key': options.idempotencyKey ?? randomUUID(),
+    },
+    payload: { eventId, items },
+  });
+}
+
+export function pay(bookingId: string, outcome: 'SUCCESS' | 'FAILURE', userId = 'alice') {
+  return app.inject({
+    method: 'POST',
+    url: `/api/bookings/${bookingId}/pay`,
+    headers: { 'x-user-id': userId },
+    payload: { outcome },
+  });
+}
+
+export async function ticketCounts(tier: string) {
+  const { rows } = await pool.query<{ status: string; count: number }>(
+    `SELECT t.status, count(*)::int AS count
+     FROM tickets t JOIN ticket_tiers tt ON tt.id = t.tier_id
+     WHERE tt.code = $1
+     GROUP BY t.status`,
+    [tier],
+  );
+  return Object.fromEntries(rows.map((row) => [row.status, row.count])) as Record<string, number>;
+}
+
+export async function expireHold(bookingId: string) {
+  await pool.query(`UPDATE bookings SET expires_at = now() - interval '1 second' WHERE id = $1`, [bookingId]);
+  await pool.query(
+    `UPDATE tickets SET hold_expires_at = now() - interval '1 second' WHERE booking_id = $1 AND status = 'HELD'`,
+    [bookingId],
+  );
+}
