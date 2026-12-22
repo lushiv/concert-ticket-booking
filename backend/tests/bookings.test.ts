@@ -192,6 +192,16 @@ describe('pay', () => {
 });
 
 describe('cancel and expiry', () => {
+  it('reads as EXPIRED as soon as the hold ends, before the expiry job runs', async () => {
+    const eventId = await resetWithEvent({ VIP: 2 });
+    const booking = (await reserve(eventId, [{ tier: 'VIP', quantity: 1 }])).json();
+    await expireHold(booking.id);
+
+    const response = await app.inject({ url: `/api/bookings/${booking.id}`, headers: { 'x-user-id': 'alice' } });
+
+    expect(response.json()).toMatchObject({ status: 'EXPIRED', tickets: [] });
+  });
+
   it('cancel releases the tickets', async () => {
     const eventId = await resetWithEvent({ GA: 3 });
     const booking = (await reserve(eventId, [{ tier: 'GA', quantity: 3 }])).json();

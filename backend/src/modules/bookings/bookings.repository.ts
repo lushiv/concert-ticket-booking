@@ -211,12 +211,14 @@ export async function expireOverdueBookings(db: Db): Promise<number> {
   return rows[0]!.count;
 }
 
+// A hold past its end time reads as EXPIRED straight away, without waiting for the expiry job,
+// and its tickets are no longer listed (another buyer may already have them).
 export async function findBooking(db: Db, bookingId: string): Promise<(Booking & { userId: string }) | undefined> {
   const { rows } = await db.query<Booking & { userId: string }>(
     `SELECT b.id,
             b.event_id     AS "eventId",
             b.user_id      AS "userId",
-            b.status,
+            CASE WHEN b.status = 'PENDING_PAYMENT' AND b.expires_at <= now() THEN 'EXPIRED' ELSE b.status END AS status,
             b.total_cents  AS "totalCents",
             b.expires_at   AS "expiresAt",
             b.created_at   AS "createdAt",
@@ -230,7 +232,7 @@ export async function findBooking(db: Db, bookingId: string): Promise<(Booking &
                       'id', t.id::text, 'tier', tt.code, 'seatLabel', t.seat_label)
                     ORDER BY t.id), '[]')
              FROM tickets t JOIN ticket_tiers tt ON tt.id = t.tier_id
-             WHERE t.booking_id = b.id) AS tickets
+             WHERE t.booking_id = b.id AND (t.status = 'SOLD' OR t.hold_expires_at > now())) AS tickets
      FROM bookings b
      WHERE b.id = $1`,
     [bookingId],
