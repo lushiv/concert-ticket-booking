@@ -35,7 +35,7 @@ export const eventListSchema = z.array(eventSchema).meta({
   ],
 });
 
-export const tierAvailabilitySchema = z.object({
+const tierAvailabilitySchema = z.object({
   code: tierCodeSchema,
   name: z.string(),
   priceCents: z.number().int().describe('Price in US cents. 10000 = $100.00'),

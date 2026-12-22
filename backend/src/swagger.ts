@@ -4,8 +4,10 @@ Book concert tickets without double-booking. All prices are in **US cents** (\`1
 ## Booking flow
 
 1. **\`GET /api/events\`** to get an \`eventId\`.
-2. **\`GET /api/events/{eventId}\`** to show tiers, prices and how many tickets are left.
-3. **\`POST /api/bookings\`** to reserve. Tickets are **held** for a few minutes (\`expiresAt\`). Status: \`PENDING_PAYMENT\`.
+2. **\`GET /api/events/{eventId}\`** to show tiers, prices and how many tickets are left, and
+   **\`GET /api/events/{eventId}/tickets\`** to list every available ticket (VIP and Front Row have seat numbers).
+3. **\`POST /api/bookings\`** to reserve. Per tier, send either \`quantity\` (best available) or \`ticketIds\` (chosen seats).
+   Tickets are **held** for a few minutes (\`expiresAt\`). Status: \`PENDING_PAYMENT\`.
 4. **\`POST /api/bookings/{bookingId}/pay\`** with \`{"outcome": "SUCCESS"}\`. Status: \`CONFIRMED\`, tickets \`SOLD\`.
    - With \`{"outcome": "FAILURE"}\` you get \`402\`, and the hold stays so the user can pay again.
    - If the hold ran out first you get \`410 HOLD_EXPIRED\` and any payment is refunded.
@@ -34,6 +36,7 @@ Every error has the same shape:
 | 402 | \`PAYMENT_FAILED\` | Simulated payment declined, tickets still held |
 | 404 | \`NOT_FOUND\` | Event or booking not found |
 | 409 | \`INSUFFICIENT_INVENTORY\` | Not enough tickets left, nothing was held |
+| 409 | \`SEAT_UNAVAILABLE\` | A chosen seat was taken (\`details.ticketIds\` lists which), nothing was held |
 | 409 | \`INVALID_STATE\` | Booking is already cancelled, expired or confirmed |
 | 409 | \`PAYMENT_IN_PROGRESS\` | Another pay call for this booking is still running |
 | 410 | \`HOLD_EXPIRED\` | Hold ended before payment finished |

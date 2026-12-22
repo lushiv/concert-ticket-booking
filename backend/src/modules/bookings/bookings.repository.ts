@@ -109,6 +109,34 @@ export async function holdTickets(
   return rows.map((row) => row.id);
 }
 
+// Holds the exact seats the buyer chose. Unlike holdTickets there is no SKIP LOCKED: if another
+// buyer is mid-transaction on the same seat we wait for them (milliseconds), then the WHERE is
+// re-checked on the committed row, so the answer "this seat is taken" is always true.
+// Rows are locked in id order, so two buyers with overlapping seats cannot deadlock.
+export async function holdChosenTickets(
+  db: Db,
+  hold: { bookingId: string; tierId: string; ticketIds: string[]; expiresAt: string },
+): Promise<string[]> {
+  const { rows } = await db.query<{ id: string }>(
+    `WITH picked AS (
+       SELECT id
+       FROM tickets
+       WHERE id = ANY($1::bigint[])
+         AND tier_id = $2
+         AND (status = 'AVAILABLE' OR (status = 'HELD' AND hold_expires_at < now()))
+       ORDER BY id
+       FOR UPDATE
+     )
+     UPDATE tickets t
+     SET status = 'HELD', booking_id = $3, hold_expires_at = $4, updated_at = now()
+     FROM picked
+     WHERE t.id = picked.id
+     RETURNING t.id`,
+    [hold.ticketIds, hold.tierId, hold.bookingId, hold.expiresAt],
+  );
+  return rows.map((row) => row.id);
+}
+
 // Row lock serializes pay, cancel and the expiry job on the same booking.
 export async function findBookingForUpdate(db: Db, bookingId: string): Promise<LockedBooking | undefined> {
   const { rows } = await db.query<LockedBooking>(

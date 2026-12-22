@@ -7,6 +7,7 @@ import {
   findBooking,
   findBookingForUpdate,
   findTierPrices,
+  holdChosenTickets,
   holdTickets,
   insertBooking,
   insertBookingItem,
@@ -26,7 +27,9 @@ type CreateBookingInput = CreateBookingBody & { userId: string; idempotencyKey: 
 // Holds the tickets for HOLD_MINUTES. All tiers are held or none (one transaction).
 export async function createBooking(input: CreateBookingInput): Promise<{ booking: Booking; replayed: boolean }> {
   // Sorted: same hash for any item order, and a fixed lock order across tiers (avoids deadlocks).
-  const items = [...input.items].sort((a, b) => a.tier.localeCompare(b.tier));
+  const items = [...input.items]
+    .sort((a, b) => a.tier.localeCompare(b.tier))
+    .map((item) => (item.ticketIds ? { ...item, ticketIds: [...item.ticketIds].sort() } : item));
   const requestHash = createHash('sha256')
     .update(JSON.stringify({ eventId: input.eventId, items }))
     .digest('hex');
@@ -55,7 +58,8 @@ export async function createBooking(input: CreateBookingInput): Promise<{ bookin
     const lines = items.map((item) => {
       const tier = tiers.find((tier) => tier.code === item.tier);
       if (!tier) throw notFound(`Tier ${item.tier}`);
-      return { ...item, tierId: tier.id, unitPriceCents: tier.priceCents };
+      const quantity = item.ticketIds?.length ?? item.quantity!;
+      return { tier: item.tier, ticketIds: item.ticketIds, quantity, tierId: tier.id, unitPriceCents: tier.priceCents };
     });
     const totalCents = lines.reduce((sum, line) => sum + line.quantity * line.unitPriceCents, 0);
 
@@ -69,17 +73,23 @@ export async function createBooking(input: CreateBookingInput): Promise<{ bookin
     });
 
     for (const line of lines) {
-      const ticketIds = await holdTickets(client, {
-        bookingId,
-        tierId: line.tierId,
-        quantity: line.quantity,
-        expiresAt,
-      });
-      if (ticketIds.length < line.quantity) {
-        // Rolls back the whole booking, including tiers already held.
-        throw new AppError(409, 'INSUFFICIENT_INVENTORY', `Only ${ticketIds.length} ${line.tier} tickets available`, {
+      const hold = { bookingId, tierId: line.tierId, expiresAt };
+      const held = line.ticketIds
+        ? await holdChosenTickets(client, { ...hold, ticketIds: line.ticketIds })
+        : await holdTickets(client, { ...hold, quantity: line.quantity });
+
+      // Throwing rolls back the whole booking, including tiers already held.
+      if (held.length < line.quantity && line.ticketIds) {
+        const taken = line.ticketIds.filter((id) => !held.includes(id));
+        throw new AppError(409, 'SEAT_UNAVAILABLE', `Some chosen ${line.tier} seats are no longer available`, {
           tier: line.tier,
-          available: ticketIds.length,
+          ticketIds: taken,
+        });
+      }
+      if (held.length < line.quantity) {
+        throw new AppError(409, 'INSUFFICIENT_INVENTORY', `Only ${held.length} ${line.tier} tickets available`, {
+          tier: line.tier,
+          available: held.length,
         });
       }
       await insertBookingItem(client, { bookingId, ...line });

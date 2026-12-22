@@ -31,7 +31,7 @@ export async function bookingsRoutes(fastify: FastifyInstance) {
           201: bookingSchema,
           400: validationErrorResponse,
           404: bookingErrors.eventNotFound,
-          409: bookingErrors.insufficientInventory,
+          409: bookingErrors.inventoryConflict,
           422: bookingErrors.idempotencyKeyReused,
         },
       },

@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { pool } from '../src/db/pool.js';
-import { app, pay, reserve, resetWithEvent, ticketCounts } from './helpers.js';
+import { app, availableTicketIds, pay, reserve, resetWithEvent, ticketCounts } from './helpers.js';
 
 // Real Postgres, pool of 20 connections, so up to 20 booking transactions truly overlap.
 
@@ -41,6 +41,44 @@ describe('concurrent bookings', () => {
     const counts = await ticketCounts('GA');
     expect(counts.HELD).toBe(ticketIds.length);
     expect((counts.HELD ?? 0) + (counts.AVAILABLE ?? 0)).toBe(50);
+  });
+
+  it('gives a seat to exactly one of 50 buyers who pick it at the same moment', async () => {
+    const eventId = await resetWithEvent({ VIP: 10 });
+    const [seat] = await availableTicketIds(eventId, 'VIP');
+
+    const responses = await Promise.all(
+      Array.from({ length: 50 }, (_, i) =>
+        reserve(eventId, [{ tier: 'VIP', ticketIds: [seat!] }], { userId: `user-${i}` }),
+      ),
+    );
+
+    const statuses = responses.map((response) => response.statusCode);
+    expect(statuses.filter((status) => status === 201)).toHaveLength(1);
+    expect(statuses.filter((status) => status === 409)).toHaveLength(49);
+    expect(await ticketCounts('VIP')).toEqual({ HELD: 1, AVAILABLE: 9 });
+  });
+
+  it('never shares a seat or deadlocks when buyers pick overlapping seats in any order', async () => {
+    const eventId = await resetWithEvent({ VIP: 6 });
+    const seats = await availableTicketIds(eventId, 'VIP');
+    // Each buyer wants two neighbouring seats, listed in either order: [s0,s1], [s2,s1], [s2,s3]...
+    const picks = Array.from({ length: 40 }, (_, i) => {
+      const a = seats[i % 5]!;
+      const b = seats[(i % 5) + 1]!;
+      return i % 2 ? [b, a] : [a, b];
+    });
+
+    const responses = await Promise.all(
+      picks.map((ticketIds, i) => reserve(eventId, [{ tier: 'VIP', ticketIds }], { userId: `user-${i}` })),
+    );
+
+    expect(responses.every((response) => [201, 409].includes(response.statusCode))).toBe(true);
+    const held = responses
+      .filter((response) => response.statusCode === 201)
+      .flatMap((response) => response.json().tickets.map((ticket: { id: string }) => ticket.id));
+    expect(new Set(held).size).toBe(held.length);
+    expect((await ticketCounts('VIP')).HELD).toBe(held.length);
   });
 
   it('creates one booking when the same request is retried 10 times in parallel', async () => {

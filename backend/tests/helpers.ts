@@ -22,7 +22,7 @@ export async function resetWithEvent(quantities: Partial<TierQuantities>, sold?:
 
 export function reserve(
   eventId: string,
-  items: { tier: string; quantity: number }[],
+  items: { tier: string; quantity?: number; ticketIds?: string[] }[],
   options: { userId?: string; idempotencyKey?: string } = {},
 ) {
   return app.inject({
@@ -62,4 +62,9 @@ export async function expireHold(bookingId: string) {
     `UPDATE tickets SET hold_expires_at = now() - interval '1 second' WHERE booking_id = $1 AND status = 'HELD'`,
     [bookingId],
   );
+}
+
+export async function availableTicketIds(eventId: string, tier: string): Promise<string[]> {
+  const response = await app.inject({ url: `/api/events/${eventId}/tickets?tier=${tier}&limit=200` });
+  return response.json().tickets.map((ticket: { id: string }) => ticket.id);
 }

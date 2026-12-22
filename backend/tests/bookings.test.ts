@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { pool } from '../src/db/pool.js';
 import { expireOverdueBookings } from '../src/modules/bookings/bookings.repository.js';
-import { app, expireHold, pay, reserve, resetWithEvent, ticketCounts } from './helpers.js';
+import { app, availableTicketIds, expireHold, pay, reserve, resetWithEvent, ticketCounts } from './helpers.js';
 
 afterAll(async () => {
   await app.close();
@@ -64,6 +64,10 @@ describe('reserve', () => {
       ],
     ],
     ['no items', []],
+    ['both quantity and ticketIds', [{ tier: 'VIP', quantity: 1, ticketIds: ['1'] }]],
+    ['neither quantity nor ticketIds', [{ tier: 'VIP' }]],
+    ['the same seat twice', [{ tier: 'VIP', ticketIds: ['1', '1'] }]],
+    ['a ticket id that is not a number', [{ tier: 'VIP', ticketIds: ['abc'] }]],
   ])('rejects %s', async (_name, items) => {
     const eventId = await resetWithEvent({ VIP: 20 });
 
@@ -71,6 +75,70 @@ describe('reserve', () => {
 
     expect(response.statusCode).toBe(400);
     expect(response.json().error.code).toBe('VALIDATION_ERROR');
+  });
+});
+
+describe('reserve chosen seats', () => {
+  it('holds exactly the seats the buyer picked, mixed with best-available tiers', async () => {
+    const eventId = await resetWithEvent({ VIP: 10, GA: 5 });
+    const vip = await availableTicketIds(eventId, 'VIP');
+    const chosen = [vip[6]!, vip[2]!];
+
+    const response = await reserve(eventId, [
+      { tier: 'VIP', ticketIds: chosen },
+      { tier: 'GA', quantity: 2 },
+    ]);
+
+    expect(response.statusCode).toBe(201);
+    const booking = response.json();
+    expect(booking.totalCents).toBe(2 * 10_000 + 2 * 1_000);
+    expect(booking.items).toContainEqual({ tier: 'VIP', quantity: 2, unitPriceCents: 10_000 });
+    const vipTickets = booking.tickets.filter((ticket: { tier: string }) => ticket.tier === 'VIP');
+    expect(vipTickets.map((ticket: { seatLabel: string }) => ticket.seatLabel).sort()).toEqual([
+      'VIP-0003',
+      'VIP-0007',
+    ]);
+  });
+
+  it('rejects a seat someone else holds, says which, and holds nothing', async () => {
+    const eventId = await resetWithEvent({ VIP: 10, GA: 5 });
+    const [first, second] = await availableTicketIds(eventId, 'VIP');
+    await reserve(eventId, [{ tier: 'VIP', ticketIds: [first!] }], { userId: 'bob' });
+
+    const response = await reserve(eventId, [
+      { tier: 'VIP', ticketIds: [first!, second!] },
+      { tier: 'GA', quantity: 1 },
+    ]);
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json().error).toMatchObject({
+      code: 'SEAT_UNAVAILABLE',
+      details: { tier: 'VIP', ticketIds: [first] },
+    });
+    expect(await ticketCounts('VIP')).toEqual({ HELD: 1, AVAILABLE: 9 });
+    expect(await ticketCounts('GA')).toEqual({ AVAILABLE: 5 });
+  });
+
+  it('rejects a ticket id from another tier', async () => {
+    const eventId = await resetWithEvent({ VIP: 2, GA: 2 });
+    const [ga] = await availableTicketIds(eventId, 'GA');
+
+    const response = await reserve(eventId, [{ tier: 'VIP', ticketIds: [ga!] }]);
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json().error.code).toBe('SEAT_UNAVAILABLE');
+  });
+
+  it('lets a buyer pick a seat whose hold expired', async () => {
+    const eventId = await resetWithEvent({ VIP: 2 });
+    const [seat] = await availableTicketIds(eventId, 'VIP');
+    const first = (await reserve(eventId, [{ tier: 'VIP', ticketIds: [seat!] }], { userId: 'bob' })).json();
+    await expireHold(first.id);
+
+    const response = await reserve(eventId, [{ tier: 'VIP', ticketIds: [seat!] }]);
+
+    expect(response.statusCode).toBe(201);
+    expect((await pay(first.id, 'SUCCESS', 'bob')).statusCode).toBe(410);
   });
 });
 
