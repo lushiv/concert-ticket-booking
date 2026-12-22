@@ -1,11 +1,7 @@
 import { buildApp } from './app.js';
 import { config } from './config.js';
-import { runMigrations } from './db/migrate.js';
 import { pool } from './db/pool.js';
 import { expireOverdueBookings } from './modules/bookings/bookings.repository.js';
-
-// Simple for local setup. In production, migrations run as a separate deploy step.
-await runMigrations();
 
 const app = buildApp({
   logger: process.stdout.isTTY ? { transport: { target: 'pino-pretty' } } : true,
@@ -22,6 +18,7 @@ const expiryTimer = setInterval(async () => {
 }, config.EXPIRE_HOLDS_INTERVAL_MS);
 
 await app.listen({ port: config.PORT, host: '0.0.0.0' });
+app.log.info(`API docs at http://localhost:${config.PORT}/docs`);
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, async () => {

@@ -2,10 +2,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { config } from '../../config.js';
 import { pool, withTransaction } from '../../db/pool.js';
 import { AppError, notFound } from '../../shared/errors.js';
-import type { TierCode } from '../events/events.repository.js';
 import { chargePayment, refundPayment, type PaymentOutcome } from '../payments/payment.provider.js';
 import {
-  findBookingDetails,
+  findBooking,
   findBookingForUpdate,
   findTierPrices,
   holdTickets,
@@ -19,18 +18,13 @@ import {
   setIdempotencyKeyBooking,
   updateBookingStatus,
   updatePaymentStatus,
-  type BookingDetails,
 } from './bookings.repository.js';
+import type { Booking, CreateBookingBody } from './bookings.schemas.js';
 
-export type CreateBookingInput = {
-  userId: string;
-  idempotencyKey: string;
-  eventId: string;
-  items: { tier: TierCode; quantity: number }[];
-};
+type CreateBookingInput = CreateBookingBody & { userId: string; idempotencyKey: string };
 
 // Holds the tickets for HOLD_MINUTES. All tiers are held or none (one transaction).
-export async function createBooking(input: CreateBookingInput): Promise<{ booking: BookingDetails; replayed: boolean }> {
+export async function createBooking(input: CreateBookingInput): Promise<{ booking: Booking; replayed: boolean }> {
   // Sorted: same hash for any item order, and a fixed lock order across tiers (avoids deadlocks).
   const items = [...input.items].sort((a, b) => a.tier.localeCompare(b.tier));
   const requestHash = createHash('sha256').update(JSON.stringify({ eventId: input.eventId, items })).digest('hex');
@@ -93,7 +87,7 @@ export async function payForBooking(input: {
   bookingId: string;
   userId: string;
   outcome: PaymentOutcome;
-}): Promise<BookingDetails> {
+}): Promise<Booking> {
   const pending = await withTransaction(async (client) => {
     const booking = await findBookingForUpdate(client, input.bookingId);
     if (!booking || booking.userId !== input.userId) throw notFound('Booking');
@@ -142,7 +136,7 @@ export async function payForBooking(input: {
   return getBooking(input.bookingId, input.userId);
 }
 
-export async function cancelBooking(bookingId: string, userId: string): Promise<BookingDetails> {
+export async function cancelBooking(bookingId: string, userId: string): Promise<Booking> {
   await withTransaction(async (client) => {
     const booking = await findBookingForUpdate(client, bookingId);
     if (!booking || booking.userId !== userId) throw notFound('Booking');
@@ -155,8 +149,8 @@ export async function cancelBooking(bookingId: string, userId: string): Promise<
   return getBooking(bookingId, userId);
 }
 
-export async function getBooking(bookingId: string, userId: string): Promise<BookingDetails> {
-  const booking = await findBookingDetails(pool, bookingId);
+export async function getBooking(bookingId: string, userId: string): Promise<Booking> {
+  const booking = await findBooking(pool, bookingId);
   if (!booking || booking.userId !== userId) throw notFound('Booking');
   const { userId: _owner, ...details } = booking;
   return details;
