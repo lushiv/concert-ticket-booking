@@ -1,0 +1,151 @@
+.page {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.back {
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.header {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.hero {
+  aspect-ratio: 21 / 8;
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-lg);
+}
+
+.header h1 {
+  font-size: var(--text-2xl);
+}
+
+.where {
+  font-weight: 600;
+}
+
+.header p,
+.muted {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.header .description {
+  max-width: 640px;
+  margin-top: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--text-base);
+}
+
+.layout {
+  display: grid;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+@media (min-width: 768px) {
+  .layout {
+    grid-template-columns: 1fr 320px;
+  }
+
+  .summary {
+    position: sticky;
+    top: var(--space-6);
+  }
+}
+
+.sectionTitle {
+  font-size: var(--text-lg);
+  margin-bottom: var(--space-4);
+}
+
+.tiers {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.tier {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.soldOut {
+  opacity: 0.6;
+}
+
+.tierInfo {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.tierInfo h3 {
+  font-size: var(--text-lg);
+}
+
+.price {
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.tierActions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+@media (max-width: 520px) {
+  .tierActions {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.badge {
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-success);
+  background: var(--color-success-soft);
+}
+
+.badgeLow {
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+}
+
+.badgeSoldOut {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+
+.summary {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.summary .sectionTitle {
+  margin-bottom: 0;
+}

@@ -1,0 +1,20 @@
+.summary {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.image {
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-md);
+}
+
+.name {
+  font-weight: 700;
+}
+
+.muted {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}

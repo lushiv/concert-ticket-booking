@@ -43,3 +43,9 @@ npm run dev:frontend     # http://localhost:5173 (proxies /api to the backend)
 [.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every pull request and on `main`:
 lint, format check, typecheck, backend tests against a real Postgres, frontend tests and build, then Docker images.
 On `main` the images are pushed to GitHub Container Registry (`ghcr.io/<owner>/concert-ticket-booking-backend|frontend`).
+
+## Demo data
+
+The seed creates 9 fictional concerts in real cities, with some tickets already sold so the
+low-stock and sold-out states show up. Demo users are picked from the header (no auth, as the
+assignment asks). Event photos are from [Unsplash](https://unsplash.com/license) and are free to use.

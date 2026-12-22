@@ -1,13 +1,23 @@
 import { randomUUID } from 'node:crypto';
 import { buildApp } from '../src/app.js';
 import { pool } from '../src/db/pool.js';
-import { createEvent, type TierQuantities } from '../src/db/seed.js';
+import { createEvent, type EventSeed, type TierQuantities } from '../src/db/seed.js';
 
 export const app = buildApp();
 
-export async function resetWithEvent(quantities: Partial<TierQuantities>): Promise<string> {
+export async function resetWithEvent(quantities: Partial<TierQuantities>, sold?: EventSeed['sold']): Promise<string> {
   await pool.query('TRUNCATE idempotency_keys, payments, booking_items, tickets, bookings, ticket_tiers, events');
-  return createEvent({ VIP: 0, FRONT_ROW: 0, GA: 0, ...quantities });
+  return createEvent({
+    name: 'Test Concert',
+    venue: 'Test Hall',
+    city: 'New York, USA',
+    timezone: 'America/New_York',
+    startsAt: '2027-07-15T23:30:00Z',
+    description: '',
+    imageUrl: null,
+    quantities: { VIP: 0, FRONT_ROW: 0, GA: 0, ...quantities },
+    sold,
+  });
 }
 
 export function reserve(

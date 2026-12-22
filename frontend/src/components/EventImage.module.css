@@ -1,0 +1,10 @@
+.image {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+  background: var(--color-border);
+}
+
+.placeholder {
+  background: linear-gradient(135deg, var(--color-accent), #312e81);
+}
