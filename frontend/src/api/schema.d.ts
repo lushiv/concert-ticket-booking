@@ -345,7 +345,10 @@ export interface paths {
                         items: {
                             /** @enum {string} */
                             tier: "VIP" | "FRONT_ROW" | "GA";
-                            quantity: number;
+                            /** @description Best available: the server picks the tickets */
+                            quantity?: number;
+                            /** @description Chosen seats: ids from GET /api/events/{eventId}/tickets */
+                            ticketIds?: string[];
                         }[];
                     };
                 };
@@ -425,7 +428,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Not enough tickets left in a tier. Nothing was held. */
+                /** @description INSUFFICIENT_INVENTORY (not enough tickets left in a tier) or SEAT_UNAVAILABLE (a chosen seat was taken, details.ticketIds lists which). Nothing was held. */
                 409: {
                     headers: {
                         [name: string]: unknown;

@@ -1,7 +1,7 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { getCurrentUser } from '../lib/current-user';
 import { api, unwrap } from './client';
-import type { TierCode } from './types';
+import type { BookingItem, TierCode } from './types';
 
 export const eventsQuery = () =>
   queryOptions({
@@ -43,11 +43,7 @@ export const bookingQuery = (bookingId: string) =>
       ),
   });
 
-export async function createBooking(input: {
-  eventId: string;
-  items: { tier: TierCode; quantity: number }[];
-  idempotencyKey: string;
-}) {
+export async function createBooking(input: { eventId: string; items: BookingItem[]; idempotencyKey: string }) {
   return unwrap(
     await api.POST('/api/bookings', {
       params: { header: { 'x-user-id': getCurrentUser().id, 'idempotency-key': input.idempotencyKey } },

@@ -12,3 +12,6 @@ export type EventDetails = Ok<'/api/events/{eventId}', 'get'>;
 export type Tier = EventDetails['tiers'][number];
 export type TierCode = Tier['code'];
 export type Booking = Ok<'/api/bookings/{bookingId}', 'get'>;
+export type BookingItem = NonNullable<
+  paths['/api/bookings']['post']['requestBody']
+>['content']['application/json']['items'][number];
