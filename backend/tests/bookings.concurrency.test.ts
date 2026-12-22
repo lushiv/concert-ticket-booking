@@ -47,7 +47,9 @@ describe('concurrent bookings', () => {
     const eventId = await resetWithEvent({ VIP: 10 });
 
     const responses = await Promise.all(
-      Array.from({ length: 10 }, () => reserve(eventId, [{ tier: 'VIP', quantity: 2 }], { idempotencyKey: 'same-key' })),
+      Array.from({ length: 10 }, () =>
+        reserve(eventId, [{ tier: 'VIP', quantity: 2 }], { idempotencyKey: 'same-key' }),
+      ),
     );
 
     expect(responses.every((response) => response.statusCode === 201)).toBe(true);

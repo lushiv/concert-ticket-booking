@@ -44,7 +44,9 @@ export function buildApp(options: FastifyServerOptions = {}) {
         path: `${error.validationContext}${issue.instancePath}`,
         message: issue.message,
       }));
-      return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'Invalid request', details: { issues } } });
+      return reply
+        .status(400)
+        .send({ error: { code: 'VALIDATION_ERROR', message: 'Invalid request', details: { issues } } });
     }
     // Fastify's own client errors, e.g. malformed JSON or wrong content type.
     if (error.statusCode && error.statusCode < 500) {

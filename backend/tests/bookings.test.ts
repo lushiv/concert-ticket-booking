@@ -56,7 +56,13 @@ describe('reserve', () => {
     ['zero quantity', [{ tier: 'VIP', quantity: 0 }]],
     ['above the per-tier limit', [{ tier: 'VIP', quantity: 11 }]],
     ['unknown tier', [{ tier: 'BALCONY', quantity: 1 }]],
-    ['same tier twice', [{ tier: 'VIP', quantity: 1 }, { tier: 'VIP', quantity: 1 }]],
+    [
+      'same tier twice',
+      [
+        { tier: 'VIP', quantity: 1 },
+        { tier: 'VIP', quantity: 1 },
+      ],
+    ],
     ['no items', []],
   ])('rejects %s', async (_name, items) => {
     const eventId = await resetWithEvent({ VIP: 20 });

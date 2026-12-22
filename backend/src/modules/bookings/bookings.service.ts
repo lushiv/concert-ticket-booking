@@ -27,7 +27,9 @@ type CreateBookingInput = CreateBookingBody & { userId: string; idempotencyKey: 
 export async function createBooking(input: CreateBookingInput): Promise<{ booking: Booking; replayed: boolean }> {
   // Sorted: same hash for any item order, and a fixed lock order across tiers (avoids deadlocks).
   const items = [...input.items].sort((a, b) => a.tier.localeCompare(b.tier));
-  const requestHash = createHash('sha256').update(JSON.stringify({ eventId: input.eventId, items })).digest('hex');
+  const requestHash = createHash('sha256')
+    .update(JSON.stringify({ eventId: input.eventId, items }))
+    .digest('hex');
 
   const result = await withTransaction(async (client) => {
     const existingKey = await insertIdempotencyKey(client, {
@@ -37,7 +39,11 @@ export async function createBooking(input: CreateBookingInput): Promise<{ bookin
     });
     if (existingKey) {
       if (existingKey.requestHash !== requestHash) {
-        throw new AppError(422, 'IDEMPOTENCY_KEY_REUSED', 'This Idempotency-Key was already used for a different request');
+        throw new AppError(
+          422,
+          'IDEMPOTENCY_KEY_REUSED',
+          'This Idempotency-Key was already used for a different request',
+        );
       }
       return { bookingId: existingKey.bookingId, replayed: true };
     }
@@ -63,7 +69,12 @@ export async function createBooking(input: CreateBookingInput): Promise<{ bookin
     });
 
     for (const line of lines) {
-      const ticketIds = await holdTickets(client, { bookingId, tierId: line.tierId, quantity: line.quantity, expiresAt });
+      const ticketIds = await holdTickets(client, {
+        bookingId,
+        tierId: line.tierId,
+        quantity: line.quantity,
+        expiresAt,
+      });
       if (ticketIds.length < line.quantity) {
         // Rolls back the whole booking, including tiers already held.
         throw new AppError(409, 'INSUFFICIENT_INVENTORY', `Only ${ticketIds.length} ${line.tier} tickets available`, {
@@ -103,7 +114,11 @@ export async function payForBooking(input: {
   });
   if (!pending) return getBooking(input.bookingId, input.userId);
 
-  const paid = await chargePayment({ bookingId: input.bookingId, amountCents: pending.amountCents, outcome: input.outcome });
+  const paid = await chargePayment({
+    bookingId: input.bookingId,
+    amountCents: pending.amountCents,
+    outcome: input.outcome,
+  });
   if (!paid) {
     // Hold is kept so the user can retry until it expires.
     await updatePaymentStatus(pool, pending.paymentId, 'FAILED');
