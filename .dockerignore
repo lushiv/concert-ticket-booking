@@ -1,0 +1,7 @@
+**/node_modules
+**/dist
+**/.env
+.git
+raw.md
+PLAN.md
+Take Home Assignment.pdf

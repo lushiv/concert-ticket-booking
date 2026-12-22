@@ -6,9 +6,7 @@ import { createEvent, type TierQuantities } from '../src/db/seed.js';
 export const app = buildApp();
 
 export async function resetWithEvent(quantities: Partial<TierQuantities>): Promise<string> {
-  await pool.query(
-    'TRUNCATE idempotency_keys, payments, booking_items, tickets, bookings, ticket_tiers, events',
-  );
+  await pool.query('TRUNCATE idempotency_keys, payments, booking_items, tickets, bookings, ticket_tiers, events');
   return createEvent({ VIP: 0, FRONT_ROW: 0, GA: 0, ...quantities });
 }
 

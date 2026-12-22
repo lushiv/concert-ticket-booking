@@ -59,11 +59,7 @@ export const eventDetailsSchema = eventSchema
 export const availableTicketsQuerySchema = z.object({
   tier: tierCodeSchema.optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
-  cursor: z
-    .string()
-    .regex(/^\d+$/)
-    .optional()
-    .describe('Pass nextCursor from the previous page to get the next page'),
+  cursor: z.string().regex(/^\d+$/).optional().describe('Pass nextCursor from the previous page to get the next page'),
 });
 
 export const availableTicketsSchema = z

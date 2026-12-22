@@ -115,5 +115,9 @@ export const bookingErrors = {
     'HOLD_EXPIRED',
     'Your ticket hold expired. Any payment taken has been refunded.',
   ),
-  cancelConflict: errorResponse('Only PENDING_PAYMENT bookings can be cancelled', 'INVALID_STATE', 'Booking is CONFIRMED'),
+  cancelConflict: errorResponse(
+    'Only PENDING_PAYMENT bookings can be cancelled',
+    'INVALID_STATE',
+    'Booking is CONFIRMED',
+  ),
 };
