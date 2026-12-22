@@ -1,60 +1,113 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { z } from 'zod';
-import { MAX_TICKETS_PER_TIER } from '../../config.js';
+import type { FastifyInstance } from 'fastify';
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { validationErrorResponse } from '../../shared/errors.js';
+import {
+  bookingErrors,
+  bookingParamsSchema,
+  bookingSchema,
+  createBookingBodySchema,
+  createBookingHeadersSchema,
+  payBodySchema,
+  userHeadersSchema,
+} from './bookings.schemas.js';
 import { cancelBooking, createBooking, getBooking, payForBooking } from './bookings.service.js';
 
-const createBookingBodySchema = z.object({
-  eventId: z.uuid(),
-  items: z
-    .array(
-      z.object({
-        tier: z.enum(['VIP', 'FRONT_ROW', 'GA']),
-        quantity: z.number().int().min(1).max(MAX_TICKETS_PER_TIER),
+export async function bookingsRoutes(fastify: FastifyInstance) {
+  const app = fastify.withTypeProvider<ZodTypeProvider>();
+
+  app.post(
+    '/api/bookings',
+    {
+      schema: {
+        tags: ['Bookings'],
+        summary: 'Step 1: reserve tickets',
+        description:
+          'Holds the tickets for a few minutes (see `expiresAt`) while the user pays. ' +
+          'All tiers are held or none. Prices come from the server. ' +
+          'Retrying with the same `Idempotency-Key` returns the same booking with header `Idempotent-Replayed: true`.',
+        headers: createBookingHeadersSchema,
+        body: createBookingBodySchema,
+        response: {
+          201: bookingSchema,
+          400: validationErrorResponse,
+          404: bookingErrors.eventNotFound,
+          409: bookingErrors.insufficientInventory,
+          422: bookingErrors.idempotencyKeyReused,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { booking, replayed } = await createBooking({
+        userId: request.headers['x-user-id'],
+        idempotencyKey: request.headers['idempotency-key'],
+        ...request.body,
+      });
+      if (replayed) reply.header('Idempotent-Replayed', 'true');
+      return reply.status(201).send(booking);
+    },
+  );
+
+  app.post(
+    '/api/bookings/:bookingId/pay',
+    {
+      schema: {
+        tags: ['Bookings'],
+        summary: 'Step 2: pay (simulated) and confirm',
+        description:
+          'Charges the simulated provider, then confirms the booking and marks its tickets SOLD. ' +
+          'On `FAILURE` the hold stays and you can call this again. ' +
+          'Calling it after the booking is CONFIRMED returns the booking (safe to retry).',
+        headers: userHeadersSchema,
+        params: bookingParamsSchema,
+        body: payBodySchema,
+        response: {
+          200: bookingSchema,
+          400: validationErrorResponse,
+          402: bookingErrors.paymentFailed,
+          404: bookingErrors.notFound,
+          409: bookingErrors.payConflict,
+          410: bookingErrors.holdExpired,
+        },
+      },
+    },
+    async (request) =>
+      payForBooking({
+        bookingId: request.params.bookingId,
+        userId: request.headers['x-user-id'],
+        outcome: request.body.outcome,
       }),
-    )
-    .min(1)
-    .refine((items) => new Set(items.map((item) => item.tier)).size === items.length, {
-      message: 'Each tier can appear only once',
-    }),
-});
+  );
 
-const payBodySchema = z.object({ outcome: z.enum(['SUCCESS', 'FAILURE']) });
+  app.delete(
+    '/api/bookings/:bookingId',
+    {
+      schema: {
+        tags: ['Bookings'],
+        summary: 'Cancel a reservation and release its tickets',
+        headers: userHeadersSchema,
+        params: bookingParamsSchema,
+        response: {
+          200: bookingSchema,
+          400: validationErrorResponse,
+          404: bookingErrors.notFound,
+          409: bookingErrors.cancelConflict,
+        },
+      },
+    },
+    async (request) => cancelBooking(request.params.bookingId, request.headers['x-user-id']),
+  );
 
-const bookingParamsSchema = z.object({ bookingId: z.uuid() });
-
-const userHeadersSchema = z.object({ 'x-user-id': z.string().min(1).max(100) });
-
-const idempotencyHeadersSchema = z.object({ 'idempotency-key': z.string().min(1).max(100) });
-
-// Users are mocked (no auth), so the caller identifies itself with X-User-Id.
-function getUserId(request: FastifyRequest): string {
-  return userHeadersSchema.parse(request.headers)['x-user-id'];
-}
-
-export async function bookingsRoutes(app: FastifyInstance) {
-  app.post('/api/bookings', async (request, reply) => {
-    const userId = getUserId(request);
-    const idempotencyKey = idempotencyHeadersSchema.parse(request.headers)['idempotency-key'];
-    const body = createBookingBodySchema.parse(request.body);
-
-    const { booking, replayed } = await createBooking({ userId, idempotencyKey, ...body });
-    if (replayed) reply.header('Idempotent-Replayed', 'true');
-    return reply.status(201).send(booking);
-  });
-
-  app.post('/api/bookings/:bookingId/pay', async (request) => {
-    const { bookingId } = bookingParamsSchema.parse(request.params);
-    const { outcome } = payBodySchema.parse(request.body);
-    return payForBooking({ bookingId, userId: getUserId(request), outcome });
-  });
-
-  app.delete('/api/bookings/:bookingId', async (request) => {
-    const { bookingId } = bookingParamsSchema.parse(request.params);
-    return cancelBooking(bookingId, getUserId(request));
-  });
-
-  app.get('/api/bookings/:bookingId', async (request) => {
-    const { bookingId } = bookingParamsSchema.parse(request.params);
-    return getBooking(bookingId, getUserId(request));
-  });
+  app.get(
+    '/api/bookings/:bookingId',
+    {
+      schema: {
+        tags: ['Bookings'],
+        summary: 'Get a booking',
+        headers: userHeadersSchema,
+        params: bookingParamsSchema,
+        response: { 200: bookingSchema, 400: validationErrorResponse, 404: bookingErrors.notFound },
+      },
+    },
+    async (request) => getBooking(request.params.bookingId, request.headers['x-user-id']),
+  );
 }

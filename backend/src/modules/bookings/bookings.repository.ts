@@ -1,22 +1,10 @@
 import type pg from 'pg';
-import type { TierCode } from '../events/events.repository.js';
+import type { TierCode } from '../events/events.schemas.js';
+import type { Booking, BookingStatus } from './bookings.schemas.js';
 
 type Db = pg.Pool | pg.PoolClient;
 
-export type BookingStatus = 'PENDING_PAYMENT' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED';
-export type PaymentStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'REFUNDED';
-
-export type BookingDetails = {
-  id: string;
-  eventId: string;
-  status: BookingStatus;
-  totalCents: number;
-  expiresAt: Date;
-  createdAt: Date;
-  confirmedAt: Date | null;
-  items: { tier: TierCode; quantity: number; unitPriceCents: number }[];
-  tickets: { id: string; tier: TierCode; seatLabel: string | null }[];
-};
+type PaymentStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'REFUNDED';
 
 type LockedBooking = {
   id: string;
@@ -72,8 +60,8 @@ export async function findTierPrices(db: Db, eventId: string) {
 export async function insertBooking(
   db: Db,
   booking: { id: string; eventId: string; userId: string; totalCents: number; holdMinutes: number },
-): Promise<{ expiresAt: Date }> {
-  const { rows } = await db.query<{ expiresAt: Date }>(
+): Promise<{ expiresAt: string }> {
+  const { rows } = await db.query<{ expiresAt: string }>(
     `INSERT INTO bookings (id, event_id, user_id, status, total_cents, expires_at)
      VALUES ($1, $2, $3, 'PENDING_PAYMENT', $4, now() + make_interval(mins => $5))
      RETURNING expires_at AS "expiresAt"`,
@@ -99,7 +87,7 @@ export async function insertBookingItem(
 // Trade-off: under load it may report "sold out" slightly early, but it never oversells.
 export async function holdTickets(
   db: Db,
-  hold: { bookingId: string; tierId: string; quantity: number; expiresAt: Date },
+  hold: { bookingId: string; tierId: string; quantity: number; expiresAt: string },
 ): Promise<string[]> {
   const { rows } = await db.query<{ id: string }>(
     `WITH picked AS (
@@ -195,8 +183,8 @@ export async function expireOverdueBookings(db: Db): Promise<number> {
   return rows[0]!.count;
 }
 
-export async function findBookingDetails(db: Db, bookingId: string): Promise<(BookingDetails & { userId: string }) | undefined> {
-  const { rows } = await db.query<BookingDetails & { userId: string }>(
+export async function findBooking(db: Db, bookingId: string): Promise<(Booking & { userId: string }) | undefined> {
+  const { rows } = await db.query<Booking & { userId: string }>(
     `SELECT b.id,
             b.event_id     AS "eventId",
             b.user_id      AS "userId",

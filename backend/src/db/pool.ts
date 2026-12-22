@@ -1,6 +1,9 @@
 import pg from 'pg';
 import { config } from '../config.js';
 
+// Return timestamps as UTC ISO strings, the format the API sends.
+pg.types.setTypeParser(pg.types.builtins.TIMESTAMPTZ, (value) => new Date(value).toISOString());
+
 export const pool = new pg.Pool({ connectionString: config.DATABASE_URL, max: 20 });
 
 // READ COMMITTED (the default) is enough: correctness comes from row locks and
