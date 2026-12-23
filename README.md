@@ -17,7 +17,8 @@ docker compose up -d --build
 
 - App: http://localhost:8080
 - API docs (Swagger): http://localhost:3000/docs
-- Step-by-step API scenarios with `curl`: [docs/api-guide.md](docs/api-guide.md)
+- Test it by hand in the browser, step by step: [docs/browser-test-guide.md](docs/browser-test-guide.md)
+- The same scenarios through the API with `curl`: [docs/api-guide.md](docs/api-guide.md)
 
 To start again with fresh demo data, press **Reset demo data** at the bottom of any page. It deletes
 all bookings and restores the concerts. It calls `POST /api/demo/reset`, which only exists when the
@@ -25,8 +26,9 @@ API runs with `DEMO_RESET=true`. docker-compose and `.env.example` turn it on fo
 is off by default. It deletes every user's bookings, so it must never be on in a real deployment.
 
 To see the race yourself, open the same concert in two browser tabs, pick a different user in each
-header, choose the same VIP seat in both and press **Reserve** at the same
-time. One window gets the seat, the other is told it was just taken.
+header, choose the same VIP seat in both and press **Reserve tickets** in both. One tab gets the
+seat, the other is told it was just taken. The [browser test guide](docs/browser-test-guide.md) has
+this and every other case.
 
 ## What was asked and where it is
 
@@ -42,9 +44,58 @@ time. One window gets the seat, the other is told it was just taken.
 
 ## How double-booking is prevented
 
-Postgres is the only place that decides who owns a ticket. Every ticket is its own row, and a
-booking claims tickets with a single `UPDATE` that locks those rows. There is no check-then-write in
-the application and no second copy of inventory in Redis or memory.
+### The problem
+
+The simple way to book a seat is: check that it is free, then mark it as yours. With two buyers at
+the same moment, both checks can run before either write:
+
+```
+Emma:   is VIP-0041 free?  -> yes
+Aarav:  is VIP-0041 free?  -> yes
+Emma:   mark VIP-0041 as Emma's
+Aarav:  mark VIP-0041 as Aarav's      <- the same seat is sold twice
+```
+
+This only needs two clicks a few milliseconds apart, and when a big show goes on sale it happens all
+the time. The same kind of gap causes other bugs: a double click creating two bookings, two "Pay"
+clicks charging twice, or someone paying for a hold that has already run out.
+
+### The fix
+
+**Check and claim in one step, inside the database, with a row lock.** Every ticket is a row in
+Postgres. A booking takes tickets with one `UPDATE` that only matches free rows and locks them. While
+one buyer's transaction holds a row, no one else can take it, and the "is it free?" check and the
+"it is mine" write can never be split apart. Postgres is the only place that decides who owns a
+ticket: there is no check in application code and no second copy of the inventory.
+
+### Why this way
+
+- **It is correct by construction.** The database does the check and the write together, so there
+  is no gap for a race, no matter how many API servers run.
+- **No extra system.** Postgres already stores the tickets. Adding Redis or a queue to decide who
+  gets a ticket would add a second copy of the truth that can disagree with the first.
+- **Buyers do not block each other.** One row per ticket means two people buying different seats
+  never wait for each other. Only two people after the very same seat wait, for a few milliseconds.
+- **Real seats.** Because every ticket is a row, buyers can pick exact seats, and best-available
+  buyers get real seat numbers too.
+- **Fast.** A booking is one short transaction, well under the 500 ms target (numbers below).
+
+### Other ways it could be done
+
+| Approach                                       | How it works                                       | Why not here                                                                                     |
+| ---------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Check in code, then write                      | `SELECT` free seats, then `UPDATE` them            | The race above. Wrong.                                                                           |
+| Redis lock (`SET NX`, Redlock)                 | Lock the seat in Redis, then write to the database | A lock can expire while its holder is paused (GC, network), and then two servers both own the seat. Making it safe needs a database check anyway. |
+| Counter column (`available = available - n`)   | One row per tier with a count                      | Correct, but every buyer of a tier updates the same row and waits in line, and you cannot know which seat you got. |
+| Optimistic locking (version column + retry)    | Write only if nobody changed the row; else retry   | Correct, but during a rush most attempts fail and retry, wasting work when load is highest.      |
+| SERIALIZABLE isolation                         | Postgres aborts transactions that conflict         | Correct, but needs retry loops, and conflicts spike under load.                                  |
+| A single queue that processes bookings in order | One worker handles one booking at a time          | Correct, but slower and one more system to run. A waiting room in front of the booking API gives the same calm at scale (see below). |
+| **Row per ticket + row locks (chosen)**        | Lock and claim the rows in one `UPDATE`            | Correct, no retries, no extra system, buyers of different seats never wait.                      |
+
+Redis is still useful at scale, around the database: caching pages and counts, rate limiting and a
+waiting room. It just should not decide who gets a ticket.
+
+### How it works in the code
 
 The flow:
 
@@ -84,40 +135,25 @@ someone else is in the middle of taking it we wait for their transaction (a few 
 Postgres re-checks the row. One buyer gets it, the other gets `409 SEAT_UNAVAILABLE` with the taken
 seat ids. Rows are locked in id order, so buyers with overlapping seats cannot deadlock.
 
-The rest of the protection:
+The other gaps from [the problem](#the-problem) are closed the same way:
 
-- `tickets.booking_id` is one column, so a ticket has at most one owner. CHECK constraints keep
+- **A ticket has one owner.** `tickets.booking_id` is a single column, and CHECK constraints keep
   `status`, `booking_id` and `hold_expires_at` consistent
   ([001_initial_schema.sql](backend/src/db/migrations/001_initial_schema.sql)).
-- A booking with several tiers is one transaction. If one tier is short, the tiers already held roll
-  back too. Tiers are processed in a fixed order, so two bookings never lock them in opposite order.
-- Holds expire on the database clock, so every API server agrees. An expired hold can be claimed by
-  someone else. Before confirming a payment the server locks the booking and its tickets and checks
-  they are still held by it; if not, the payment is refunded. A job also expires old holds every
-  30 seconds, but correctness does not depend on it.
-- The payment provider is never called inside a transaction, so no locks are held while waiting on
-  it. A partial unique index allows only one active payment per booking, so a double click on "Pay"
-  charges once.
-- `POST /api/bookings` needs an `Idempotency-Key`. The key is inserted first, in the same
-  transaction, so a retried or duplicate request returns the same booking instead of a new one.
+- **All tiers or none.** A booking with several tiers is one transaction. If one tier is short, the
+  tiers already held roll back too. Tiers are locked in a fixed order, so two bookings never deadlock.
+- **Double click on Reserve.** `POST /api/bookings` needs an `Idempotency-Key`. The key is saved
+  first, in the same transaction, so a repeated request returns the same booking instead of a new one.
+- **Double click on Pay.** A partial unique index allows only one active payment per booking, so it
+  charges once. The payment provider is called outside any transaction, so no locks are held while
+  waiting on it.
+- **Paying for an expired hold.** Holds expire on the database clock, so every server agrees. Before
+  confirming, the server locks the booking and its tickets and checks they are still its own; if not,
+  the payment is refunded. A job also clears old holds every 30 seconds, but correctness does not
+  depend on it.
 
-The isolation level is Postgres's default, READ COMMITTED. Row locks give the guarantee, so
-SERIALIZABLE and its retry loops are not needed.
-
-### Why not Redis
-
-A Redis lock can expire while its holder is paused (GC, network), and then two servers both think
-they own the ticket. Making that safe needs a check in the database anyway, and it adds a second
-copy of inventory that can drift after a crash. Other options I considered:
-
-- A counter column (`available = available - n`) is correct, but every buyer of a tier updates the
-  same row and waits in line, and it cannot tell you which seat you got.
-- Optimistic locking (version column and retry) is correct, but under a rush most attempts conflict
-  and retry, which is wasted work at the worst moment.
-- SERIALIZABLE isolation is correct, but needs retry loops that spike under contention.
-
-Redis is still useful at scale around the database, for caching, rate limiting and a waiting room,
-just not for deciding who gets a ticket.
+The isolation level is Postgres's default, READ COMMITTED. The row locks give the guarantee, so
+SERIALIZABLE is not needed.
 
 ### Tests that prove it
 
@@ -249,7 +285,7 @@ backend/tests/           API and concurrency tests
 frontend/src/api/        typed API client and queries
 frontend/src/pages/      events list, event page, checkout
 frontend/src/components/ UI components (CSS Modules)
-docs/api-guide.md        manual API scenarios
+docs/                    browser test guide and curl API guide
 ```
 
 ## Demo data
