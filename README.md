@@ -21,7 +21,8 @@ docker compose up -d --build
 
 To start again with fresh demo data, press **Reset demo data** at the bottom of any page. It deletes
 all bookings and restores the concerts. It calls `POST /api/demo/reset`, which only exists when the
-API runs with `DEMO_RESET=true` (docker-compose and `.env.example` turn it on; it is off by default).
+API runs with `DEMO_RESET=true`. docker-compose and `.env.example` turn it on for local testing; it
+is off by default. It deletes every user's bookings, so it must never be on in a real deployment.
 
 To see the race yourself, open the same concert in two browser tabs, pick a different user in each
 header, choose the same VIP seat in both and press **Reserve** at the same
@@ -188,8 +189,10 @@ event's region adds up to ~200 ms of network time, which still fits.
 - Buyers of the same chosen seat wait in line for that row, for a few milliseconds each.
 - An abandoned checkout holds tickets for up to 5 minutes (`HOLD_MINUTES`).
 - A row per ticket uses more storage than a counter, but gives real seats.
-- A refund after a lost hold is tried once; production needs a job that retries failed refunds
-  (`TODO(prod)` in the code).
+- Payment recovery is minimal. A refund after a lost hold is tried once (`TODO(prod)` in the code),
+  and if the API crashes while a payment is in flight, the payment stays `PENDING`: the user cannot
+  retry and the hold expires. Production needs a reconciliation job that asks the payment provider
+  what happened to each stuck payment, then confirms the booking or refunds it.
 - Idempotency keys are kept forever here; production would expire them after about a day.
 - Users are mocked with an `X-User-Id` header because the task says no auth.
 

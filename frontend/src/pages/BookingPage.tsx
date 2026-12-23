@@ -46,7 +46,7 @@ export function BookingPage() {
         <Ended
           booking={booking.data}
           title="Booking cancelled"
-          text="The tickets went back on sale. You were not charged."
+          text="The tickets went back on sale. Any payment was refunded."
         />
       );
   }
