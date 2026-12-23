@@ -68,3 +68,7 @@ export async function cancelBooking(bookingId: string) {
     }),
   );
 }
+
+export async function resetDemoData() {
+  return unwrap(await api.POST('/api/demo/reset'));
+}

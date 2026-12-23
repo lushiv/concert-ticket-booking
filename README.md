@@ -19,7 +19,9 @@ docker compose up -d --build
 - API docs (Swagger): http://localhost:3000/docs
 - Step-by-step API scenarios with `curl`: [docs/api-guide.md](docs/api-guide.md)
 
-To start again with fresh demo data: `docker compose down -v && docker compose up -d --build`.
+To start again with fresh demo data, press **Reset demo data** at the bottom of any page. It deletes
+all bookings and restores the concerts. It calls `POST /api/demo/reset`, which only exists when the
+API runs with `DEMO_RESET=true` (docker-compose and `.env.example` turn it on; it is off by default).
 
 To see the race yourself, open the same concert in two browser tabs, pick a different user in each
 header, choose the same VIP seat in both and press **Reserve** at the same
@@ -204,6 +206,7 @@ Full reference with examples at http://localhost:3000/docs.
 | `POST`   | `/api/bookings/{bookingId}/pay` | Simulated payment, `{"outcome": "SUCCESS" \| "FAILURE"}` |
 | `DELETE` | `/api/bookings/{bookingId}`     | Cancel and release the hold                              |
 | `GET`    | `/api/bookings/{bookingId}`     | Booking status and tickets                               |
+| `POST`   | `/api/demo/reset`               | Delete all bookings and restore the demo data (testing)  |
 
 Prices are in US cents and times in UTC. Booking endpoints need an `X-User-Id` header, and
 `POST /api/bookings` also needs an `Idempotency-Key`.
