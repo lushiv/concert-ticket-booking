@@ -25,4 +25,16 @@ describe('demo reset', () => {
     const lookup = await app.inject({ url: `/api/bookings/${booking.id}`, headers: { 'x-user-id': 'emma.johnson' } });
     expect(lookup.statusCode).toBe(404);
   });
+
+  it('never shows a half-reset list of concerts', async () => {
+    await resetWithEvent({ VIP: 1 });
+
+    const reset = app.inject({ method: 'POST', url: '/api/demo/reset' });
+    const counts = await Promise.all(
+      Array.from({ length: 20 }, async () => (await app.inject({ url: '/api/events' })).json().length),
+    );
+    await reset;
+
+    for (const count of counts) expect([1, DEMO_EVENTS.length]).toContain(count);
+  });
 });
