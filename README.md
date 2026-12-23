@@ -7,6 +7,15 @@ Admission ($10). The main goal is that two people can never book the same ticket
 - Backend: Node.js, TypeScript, Fastify
 - Database: PostgreSQL
 
+```mermaid
+flowchart LR
+  B["Browser<br/>React app"] -->|"page + /api"| N["nginx<br/>serves the app,<br/>proxies /api"]
+  N -->|"/api"| A["API<br/>Node.js + Fastify"]
+  A -->|"SQL with row locks"| D[("PostgreSQL<br/>the only source of truth<br/>for tickets")]
+  A -.->|"simulated"| P["Payment provider"]
+  A -.->|"every 30 s:<br/>expire old holds"| D
+```
+
 ## Run it
 
 You need Docker.
@@ -41,6 +50,7 @@ this and every other case.
 | Global users, prices in USD       | Prices in USD; concert time in the venue's time zone and in the user's own       |
 | Availability, scale, p95 < 500 ms | [Scaling and availability](#scaling-and-availability)                            |
 | Simulated payment, no auth        | Pay or decline buttons at checkout; demo user picked in the header (`X-User-Id`) |
+| Trade-offs and decisions          | [Decisions and trade-offs](#decisions-and-trade-offs)                            |
 
 ## How double-booking is prevented
 
@@ -67,6 +77,22 @@ Postgres. A booking takes tickets with one `UPDATE` that only matches free rows 
 one buyer's transaction holds a row, no one else can take it, and the "is it free?" check and the
 "it is mine" write can never be split apart. Postgres is the only place that decides who owns a
 ticket: there is no check in application code and no second copy of the inventory.
+
+The same race as above, with the fix:
+
+```mermaid
+sequenceDiagram
+  participant E as Emma
+  participant A as Aarav
+  participant DB as PostgreSQL
+  E->>DB: UPDATE VIP-0041 to HELD if it is free (locks the row)
+  A->>DB: UPDATE VIP-0041 to HELD if it is free
+  Note over A,DB: Row is locked by Emma, so Aarav's update waits
+  DB-->>E: 1 row updated, the seat is Emma's
+  Note over A,DB: Emma commits, the lock is released,<br/>Postgres re-checks the row: no longer free
+  DB-->>A: 0 rows updated
+  A->>A: 409 SEAT_UNAVAILABLE "VIP-0041 was just taken"
+```
 
 ### Why this way
 
@@ -104,6 +130,16 @@ POST   /api/bookings          hold the tickets for 5 minutes (one transaction, a
 POST   /api/bookings/:id/pay  record a pending payment, call the provider (no transaction open),
                               then confirm if the hold is still ours, otherwise refund
 DELETE /api/bookings/:id      cancel and release the hold
+```
+
+A booking's life:
+
+```mermaid
+flowchart LR
+  R(["Reserve"]) --> P["PENDING_PAYMENT<br/>tickets HELD for 5 min<br/>(a declined payment can be retried)"]
+  P -->|"payment OK,<br/>hold still ours"| C["CONFIRMED<br/>tickets SOLD"]
+  P -->|"user cancels"| X["CANCELLED<br/>tickets back on sale"]
+  P -->|"5 minutes pass"| E["EXPIRED<br/>tickets back on sale,<br/>any payment refunded"]
 ```
 
 For each tier the buyer either picks seats or asks for a quantity. General Admission is standing
@@ -187,6 +223,23 @@ work. That is why the scaling plan below adds API instances and a waiting room.
 
 This part is design only; none of it is built in this repo.
 
+```mermaid
+flowchart LR
+  U["Users worldwide"] --> CDN["CDN<br/>app, images,<br/>event pages"]
+  U --> WR["Waiting room<br/>only for hot on-sales"]
+  WR --> LB["Load balancer"]
+  CDN --> LB
+  LB --> API1["API"] & API2["API"] & API3["API"]
+  API1 & API2 & API3 --> C["Redis cache<br/>counts, a few seconds old"]
+  API1 & API2 & API3 --> PGB["PgBouncer"]
+  PGB --> PRI[("Postgres primary<br/>all bookings")]
+  PRI -->|"sync"| STB[("Standby<br/>other zone, auto failover")]
+  PRI -->|"async"| REP[("Read replicas<br/>browsing")]
+```
+
+The API servers sit in three availability zones. Only the booking transaction touches the primary;
+everything else can be served from the CDN, the cache or replicas.
+
 **~1M daily users, ~50K concurrent.** At about 20 requests per user that is ~230 requests per second
 on average, with 10-50x peaks when a big show goes on sale. Most traffic is reads.
 
@@ -218,13 +271,25 @@ and a chosen seat waits only for the one transaction holding it. Pool sizing and
 keep the number of bookings in flight bounded, which is what keeps p95 flat. A user far from the
 event's region adds up to ~200 ms of network time, which still fits.
 
-## Trade-offs
+## Decisions and trade-offs
 
-- With best available, "sold out" can show a moment early: if the last tickets are locked by a
-  transaction that later rolls back, the next buyer still gets a 409. It never oversells.
-- Buyers of the same chosen seat wait in line for that row, for a few milliseconds each.
-- An abandoned checkout holds tickets for up to 5 minutes (`HOLD_MINUTES`).
-- A row per ticket uses more storage than a counter, but gives real seats.
+The main decisions, in one place:
+
+| Decision                                      | Why                                                                 | What it costs                                                |
+| --------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Postgres row locks decide who gets a ticket   | Check and claim are one step, so a race is impossible; no extra system | Every booking goes through the primary database          |
+| One row per ticket                            | Real seat numbers; buyers of different seats never block each other | More rows than a counter (millions is fine for Postgres)     |
+| `SKIP LOCKED` for best available              | Buyers do not wait for each other                                   | "Sold out" can show a moment early (never oversells)         |
+| Plain `FOR UPDATE` for chosen seats           | The answer "this seat is taken" is always true                      | Buyers of the very same seat wait a few milliseconds         |
+| 5-minute hold before payment                  | Nobody can take your seat while you pay                             | Abandoned checkouts block seats for up to 5 minutes          |
+| Payment outside the transaction               | No locks held while waiting on a slow provider                      | Needs a check after payment, and a refund if the hold was lost |
+| Idempotency key on every booking              | Double clicks and retries never create two bookings                 | One extra table and header                                   |
+| READ COMMITTED, not SERIALIZABLE              | Row locks are enough; no retry loops                                | The locking has to be written carefully (and is tested)      |
+| Raw SQL, no ORM                               | The locking query is the core of the task; it should be exact and visible | More SQL to write for simple queries                    |
+| Counts refresh every 5 seconds (polling)      | Simple and cacheable; the booking transaction decides anyway        | Counts can be up to 5 seconds old on screen                  |
+
+Other limits to know about:
+
 - Payment recovery is minimal. A refund after a lost hold is tried once (`TODO(prod)` in the code),
   and if the API crashes while a payment is in flight, the payment stays `PENDING`: the user cannot
   retry and the hold expires. Production needs a reconciliation job that asks the payment provider
