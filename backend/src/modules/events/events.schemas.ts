@@ -3,6 +3,9 @@ import { z } from 'zod';
 export const tierCodeSchema = z.enum(['VIP', 'FRONT_ROW', 'GA']);
 export type TierCode = z.infer<typeof tierCodeSchema>;
 
+// Ticket ids are Postgres bigints. 18 digits always fit, so a huge id is a 400, not a database error.
+export const ticketIdSchema = z.string().regex(/^\d{1,18}$/, 'Must be a ticket id');
+
 const exampleEventId = '9b2f6c1e-4a8d-4f3b-a1c7-3e5d8f0b2a64';
 
 export const eventParamsSchema = z.object({
@@ -71,7 +74,7 @@ export const eventDetailsSchema = eventSchema
 export const availableTicketsQuerySchema = z.object({
   tier: tierCodeSchema.optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
-  cursor: z.string().regex(/^\d+$/).optional().describe('Pass nextCursor from the previous page to get the next page'),
+  cursor: ticketIdSchema.optional().describe('Pass nextCursor from the previous page to get the next page'),
 });
 
 export const availableTicketsSchema = z

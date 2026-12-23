@@ -61,11 +61,20 @@ describe('events', () => {
     expect(response.json().error.code).toBe('NOT_FOUND');
   });
 
+  it('returns 400 for a page cursor too large to be a ticket id', async () => {
+    const eventId = await resetWithEvent({ VIP: 1 });
+
+    const response = await app.inject({ url: `/api/events/${eventId}/tickets?cursor=99999999999999999999` });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json().error.code).toBe('VALIDATION_ERROR');
+  });
+
   it('returns 400 with the standard error shape for malformed JSON', async () => {
     const response = await app.inject({
       method: 'POST',
       url: '/api/bookings',
-      headers: { 'content-type': 'application/json', 'x-user-id': 'alice', 'idempotency-key': 'k' },
+      headers: { 'content-type': 'application/json', 'x-user-id': 'emma.johnson', 'idempotency-key': 'k' },
       payload: '{"eventId": ',
     });
 
