@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { MAX_TICKETS_PER_TIER } from '../../config.js';
 import { errorResponse } from '../../shared/errors.js';
-import { tierCodeSchema } from '../events/events.schemas.js';
+import { ticketIdSchema, tierCodeSchema } from '../events/events.schemas.js';
 
 export const userHeadersSchema = z.looseObject({
   'x-user-id': z.string().min(1).max(100).meta({ description: 'Mocked user (no auth)', example: 'emma.johnson' }),
@@ -25,7 +25,7 @@ const bookingItemSchema = z
       .optional()
       .describe('Best available: the server picks the tickets'),
     ticketIds: z
-      .array(z.string().regex(/^\d+$/, 'Must be a ticket id'))
+      .array(ticketIdSchema)
       .min(1)
       .max(MAX_TICKETS_PER_TIER)
       .refine((ids) => new Set(ids).size === ids.length, { message: 'Each ticket can appear only once' })

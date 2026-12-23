@@ -1,6 +1,6 @@
 # API guide: test every booking scenario by hand
 
-Interactive docs (try every endpoint in the browser): **http://localhost:3000/docs**
+Interactive docs (try every endpoint in the browser): http://localhost:3000/docs
 
 The commands below use `curl` and [`jq`](https://jqlang.org/) (`brew install jq`).
 
@@ -11,7 +11,7 @@ docker compose up -d --build        # Postgres + API, migrates and seeds on star
 curl -s localhost:3000/ready         # {"status":"ready"}
 ```
 
-Seed data: 9 concerts with some tickets already sold. The examples use **Tokyo Lights: New Year Live**:
+Seed data: 9 concerts with some tickets already sold. The examples use Tokyo Lights: New Year Live:
 80 VIP ($100, 40 left), 150 Front Row ($50, 90 left), 1500 GA ($10, 1050 left).
 Start again from clean data at any time: `docker compose down -v && docker compose up -d --build`.
 
@@ -76,7 +76,7 @@ curl -s -X DELETE $API/bookings/$BOOKING_ID -H 'X-User-Id: emma.johnson' | jq   
 
 ## 5. Retry safety (idempotency)
 
-Send the **same request twice with the same key**, like a browser retrying after a timeout:
+Send the same request twice with the same key, like a browser retrying after a timeout:
 
 ```bash
 KEY=$(uuidgen)
@@ -87,9 +87,9 @@ for i in 1 2; do
 done
 ```
 
-Both return `201` with the **same booking id**. The second one also has `Idempotent-Replayed: true`. Only one ticket is held.
+Both return `201` with the same booking id. The second one also has `Idempotent-Replayed: true`. Only one ticket is held.
 
-Same key with a **different** body is rejected:
+Same key with a different body is rejected:
 
 ```bash
 curl -s -X POST $API/bookings -H 'Content-Type: application/json' -H 'X-User-Id: emma.johnson' \
@@ -99,7 +99,7 @@ curl -s -X POST $API/bookings -H 'Content-Type: application/json' -H 'X-User-Id:
 
 ## 6. No double-booking under real concurrency
 
-Fire **150 parallel requests** for 1 VIP ticket each, from 150 different users, while fewer than 150 VIP tickets are left:
+Fire 150 parallel requests for 1 VIP ticket each, from 150 different users, while fewer than 150 VIP tickets are left:
 
 ```bash
 seq 1 150 | xargs -P 50 -I{} curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/bookings \
@@ -137,7 +137,7 @@ curl -s -X POST $API/bookings -H 'Content-Type: application/json' -H 'X-User-Id:
   | jq '{status, tickets: [.tickets[].seatLabel]}'     # exactly the two seats asked for
 ```
 
-Now 50 buyers pick **the same** seat at the same moment:
+Now 50 buyers pick the same seat at the same moment:
 
 ```bash
 SEAT=$(curl -s "$API/events/$EVENT_ID/tickets?tier=FRONT_ROW&limit=1" | jq -r '.tickets[0].id')
@@ -161,7 +161,7 @@ BOOKING_ID=$(curl -s -X POST $API/bookings \
 sleep 65
 curl -s -X POST $API/bookings/$BOOKING_ID/pay -H 'Content-Type: application/json' -H 'X-User-Id: emma.johnson' \
   -d '{"outcome":"SUCCESS"}' | jq          # 410 HOLD_EXPIRED
-curl -s $API/bookings/$BOOKING_ID -H 'X-User-Id: emma.johnson' | jq .status   # "EXPIRED" (background job, within 30s)
+curl -s $API/bookings/$BOOKING_ID -H 'X-User-Id: emma.johnson' | jq .status   # "EXPIRED" as soon as the hold ends
 
 docker compose up -d backend              # back to the 5-minute hold
 ```

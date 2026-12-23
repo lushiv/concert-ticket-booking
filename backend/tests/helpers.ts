@@ -29,14 +29,14 @@ export function reserve(
     method: 'POST',
     url: '/api/bookings',
     headers: {
-      'x-user-id': options.userId ?? 'alice',
+      'x-user-id': options.userId ?? 'emma.johnson',
       'idempotency-key': options.idempotencyKey ?? randomUUID(),
     },
     payload: { eventId, items },
   });
 }
 
-export function pay(bookingId: string, outcome: 'SUCCESS' | 'FAILURE', userId = 'alice') {
+export function pay(bookingId: string, outcome: 'SUCCESS' | 'FAILURE', userId = 'emma.johnson') {
   return app.inject({
     method: 'POST',
     url: `/api/bookings/${bookingId}/pay`,

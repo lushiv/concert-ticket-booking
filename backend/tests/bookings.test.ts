@@ -68,6 +68,7 @@ describe('reserve', () => {
     ['neither quantity nor ticketIds', [{ tier: 'VIP' }]],
     ['the same seat twice', [{ tier: 'VIP', ticketIds: ['1', '1'] }]],
     ['a ticket id that is not a number', [{ tier: 'VIP', ticketIds: ['abc'] }]],
+    ['a ticket id too large for the database', [{ tier: 'VIP', ticketIds: ['99999999999999999999'] }]],
   ])('rejects %s', async (_name, items) => {
     const eventId = await resetWithEvent({ VIP: 20 });
 
@@ -103,7 +104,7 @@ describe('reserve chosen seats', () => {
   it('rejects a seat someone else holds, says which, and holds nothing', async () => {
     const eventId = await resetWithEvent({ VIP: 10, GA: 5 });
     const [first, second] = await availableTicketIds(eventId, 'VIP');
-    await reserve(eventId, [{ tier: 'VIP', ticketIds: [first!] }], { userId: 'bob' });
+    await reserve(eventId, [{ tier: 'VIP', ticketIds: [first!] }], { userId: 'aarav.sharma' });
 
     const response = await reserve(eventId, [
       { tier: 'VIP', ticketIds: [first!, second!] },
@@ -132,13 +133,13 @@ describe('reserve chosen seats', () => {
   it('lets a buyer pick a seat whose hold expired', async () => {
     const eventId = await resetWithEvent({ VIP: 2 });
     const [seat] = await availableTicketIds(eventId, 'VIP');
-    const first = (await reserve(eventId, [{ tier: 'VIP', ticketIds: [seat!] }], { userId: 'bob' })).json();
+    const first = (await reserve(eventId, [{ tier: 'VIP', ticketIds: [seat!] }], { userId: 'aarav.sharma' })).json();
     await expireHold(first.id);
 
     const response = await reserve(eventId, [{ tier: 'VIP', ticketIds: [seat!] }]);
 
     expect(response.statusCode).toBe(201);
-    expect((await pay(first.id, 'SUCCESS', 'bob')).statusCode).toBe(410);
+    expect((await pay(first.id, 'SUCCESS', 'aarav.sharma')).statusCode).toBe(410);
   });
 });
 
@@ -179,14 +180,14 @@ describe('pay', () => {
 
   it('lets another buyer take an expired hold, and the first buyer can no longer confirm', async () => {
     const eventId = await resetWithEvent({ VIP: 1 });
-    const alice = (await reserve(eventId, [{ tier: 'VIP', quantity: 1 }], { userId: 'alice' })).json();
-    await expireHold(alice.id);
+    const emma = (await reserve(eventId, [{ tier: 'VIP', quantity: 1 }], { userId: 'emma.johnson' })).json();
+    await expireHold(emma.id);
 
-    const bob = await reserve(eventId, [{ tier: 'VIP', quantity: 1 }], { userId: 'bob' });
-    expect(bob.statusCode).toBe(201);
+    const aarav = await reserve(eventId, [{ tier: 'VIP', quantity: 1 }], { userId: 'aarav.sharma' });
+    expect(aarav.statusCode).toBe(201);
 
-    expect((await pay(alice.id, 'SUCCESS', 'alice')).statusCode).toBe(410);
-    expect((await pay(bob.json().id, 'SUCCESS', 'bob')).json().status).toBe('CONFIRMED');
+    expect((await pay(emma.id, 'SUCCESS', 'emma.johnson')).statusCode).toBe(410);
+    expect((await pay(aarav.json().id, 'SUCCESS', 'aarav.sharma')).json().status).toBe('CONFIRMED');
     expect(await ticketCounts('VIP')).toEqual({ SOLD: 1 });
   });
 });
@@ -197,7 +198,7 @@ describe('cancel and expiry', () => {
     const booking = (await reserve(eventId, [{ tier: 'VIP', quantity: 1 }])).json();
     await expireHold(booking.id);
 
-    const response = await app.inject({ url: `/api/bookings/${booking.id}`, headers: { 'x-user-id': 'alice' } });
+    const response = await app.inject({ url: `/api/bookings/${booking.id}`, headers: { 'x-user-id': 'emma.johnson' } });
 
     expect(response.json()).toMatchObject({ status: 'EXPIRED', tickets: [] });
   });
@@ -209,7 +210,7 @@ describe('cancel and expiry', () => {
     const response = await app.inject({
       method: 'DELETE',
       url: `/api/bookings/${booking.id}`,
-      headers: { 'x-user-id': 'alice' },
+      headers: { 'x-user-id': 'emma.johnson' },
     });
 
     expect(response.json().status).toBe('CANCELLED');
@@ -230,9 +231,9 @@ describe('cancel and expiry', () => {
 
   it("hides other users' bookings", async () => {
     const eventId = await resetWithEvent({ GA: 1 });
-    const booking = (await reserve(eventId, [{ tier: 'GA', quantity: 1 }], { userId: 'alice' })).json();
+    const booking = (await reserve(eventId, [{ tier: 'GA', quantity: 1 }], { userId: 'emma.johnson' })).json();
 
-    const response = await app.inject({ url: `/api/bookings/${booking.id}`, headers: { 'x-user-id': 'bob' } });
+    const response = await app.inject({ url: `/api/bookings/${booking.id}`, headers: { 'x-user-id': 'aarav.sharma' } });
 
     expect(response.statusCode).toBe(404);
   });

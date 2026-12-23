@@ -12,13 +12,14 @@ export const DEMO_USERS: DemoUser[] = [
   { id: 'amara.okafor', name: 'Amara Okafor', flag: '🇳🇬' },
 ];
 
+// Per tab (sessionStorage), so two tabs can be two different users when testing a race.
 const STORAGE_KEY = 'currentUser';
 
 export function getCurrentUser(): DemoUser {
-  const id = localStorage.getItem(STORAGE_KEY);
+  const id = sessionStorage.getItem(STORAGE_KEY);
   return DEMO_USERS.find((user) => user.id === id) ?? DEMO_USERS[0]!;
 }
 
 export function setCurrentUser(id: string) {
-  localStorage.setItem(STORAGE_KEY, id);
+  sessionStorage.setItem(STORAGE_KEY, id);
 }
