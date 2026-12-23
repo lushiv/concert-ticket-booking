@@ -21,8 +21,8 @@ docker compose up -d --build
 
 To start again with fresh demo data: `docker compose down -v && docker compose up -d --build`.
 
-To see the race yourself, open the same concert in a normal and a private browser window, pick a
-different user in each header, choose the same VIP seat in both and press **Reserve** at the same
+To see the race yourself, open the same concert in two browser tabs, pick a different user in each
+header, choose the same VIP seat in both and press **Reserve** at the same
 time. One window gets the seat, the other is told it was just taken.
 
 ## What was asked and where it is

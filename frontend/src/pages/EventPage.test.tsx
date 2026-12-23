@@ -61,7 +61,7 @@ describe('EventPage', () => {
       }),
       http.get(`*/api/bookings/${bookingId}`, () => HttpResponse.json(pendingBooking())),
     );
-    localStorage.setItem('currentUser', 'kenji.tanaka');
+    sessionStorage.setItem('currentUser', 'kenji.tanaka');
 
     renderWithProviders(<App />, { route: `/events/${eventId}` });
     await userEvent.click(await screen.findByRole('button', { name: 'Add one VIP ticket' }));
