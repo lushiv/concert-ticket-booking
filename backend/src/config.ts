@@ -6,6 +6,8 @@ const envSchema = z.object({
   HOLD_MINUTES: z.coerce.number().int().positive().default(5),
   PAYMENT_LATENCY_MS: z.coerce.number().int().min(0).default(300),
   EXPIRE_HOLDS_INTERVAL_MS: z.coerce.number().int().positive().default(30_000),
+  // Turns on POST /api/demo/reset. For local testing only, never in production.
+  DEMO_RESET: z.stringbool().default(false),
 });
 
 export const config = envSchema.parse(process.env);

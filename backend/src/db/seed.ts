@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import type pg from 'pg';
 import { pool, withTransaction } from './pool.js';
+import { DEMO_EVENTS } from './seed-data.js';
 
 type TierCodeKey = 'VIP' | 'FRONT_ROW' | 'GA';
 export type TierQuantities = Record<TierCodeKey, number>;
@@ -24,39 +25,41 @@ const tiers = [
 ] as const;
 
 /** Creates an event with its tiers, one row per ticket, and (optionally) past sales. Returns the event id. */
-export async function createEvent(event: EventSeed): Promise<string> {
-  return withTransaction(async (client) => {
-    const { rows } = await client.query<{ id: string }>(
-      `INSERT INTO events (name, venue, city, timezone, starts_at, description, image_url)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+export function createEvent(event: EventSeed): Promise<string> {
+  return withTransaction((client) => insertEvent(client, event));
+}
+
+async function insertEvent(client: pg.PoolClient, event: EventSeed): Promise<string> {
+  const { rows } = await client.query<{ id: string }>(
+    `INSERT INTO events (name, venue, city, timezone, starts_at, description, image_url)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     RETURNING id`,
+    [event.name, event.venue, event.city, event.timezone, event.startsAt, event.description, event.imageUrl],
+  );
+  const eventId = rows[0]!.id;
+
+  for (const tier of tiers) {
+    const quantity = event.quantities[tier.code];
+    const { rows: tierRows } = await client.query<{ id: string }>(
+      `INSERT INTO ticket_tiers (event_id, code, name, price_cents, total_quantity)
+       VALUES ($1, $2, $3, $4, $5)
        RETURNING id`,
-      [event.name, event.venue, event.city, event.timezone, event.startsAt, event.description, event.imageUrl],
+      [eventId, tier.code, tier.name, tier.priceCents, quantity],
     );
-    const eventId = rows[0]!.id;
+    const tierId = tierRows[0]!.id;
+    await client.query(
+      `INSERT INTO tickets (event_id, tier_id, seat_label)
+       SELECT $1, $2, $3 || lpad(n::text, 4, '0')
+       FROM generate_series(1, $4::int) AS n`,
+      [eventId, tierId, tier.seatPrefix, quantity],
+    );
 
-    for (const tier of tiers) {
-      const quantity = event.quantities[tier.code];
-      const { rows: tierRows } = await client.query<{ id: string }>(
-        `INSERT INTO ticket_tiers (event_id, code, name, price_cents, total_quantity)
-         VALUES ($1, $2, $3, $4, $5)
-         RETURNING id`,
-        [eventId, tier.code, tier.name, tier.priceCents, quantity],
-      );
-      const tierId = tierRows[0]!.id;
-      await client.query(
-        `INSERT INTO tickets (event_id, tier_id, seat_label)
-         SELECT $1, $2, $3 || lpad(n::text, 4, '0')
-         FROM generate_series(1, $4::int) AS n`,
-        [eventId, tierId, tier.seatPrefix, quantity],
-      );
-
-      const soldCount = Math.round(quantity * (event.sold?.[tier.code] ?? 0));
-      if (soldCount > 0) {
-        await recordPastSales(client, { eventId, tierId, soldCount, ...tier });
-      }
+    const soldCount = Math.round(quantity * (event.sold?.[tier.code] ?? 0));
+    if (soldCount > 0) {
+      await recordPastSales(client, { eventId, tierId, soldCount, ...tier });
     }
-    return eventId;
-  });
+  }
+  return eventId;
 }
 
 // Past orders go through the same tables as real ones (CONFIRMED booking, SOLD tickets,
@@ -90,11 +93,21 @@ async function recordPastSales(
   );
 }
 
+/**
+ * Deletes every booking and event, then creates the demo concerts again.
+ * One transaction: other requests wait for it and then see the new data, never a half-empty list.
+ */
+export function resetDemoData() {
+  return withTransaction(async (client) => {
+    await client.query('TRUNCATE idempotency_keys, payments, booking_items, tickets, bookings, ticket_tiers, events');
+    for (const event of DEMO_EVENTS) await insertEvent(client, event);
+  });
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { DEMO_EVENTS } = await import('./seed-data.js');
   const { rowCount } = await pool.query('SELECT 1 FROM events LIMIT 1');
   if (rowCount === 0) {
-    for (const event of DEMO_EVENTS) await createEvent(event);
+    await resetDemoData();
     console.log(`Seeded ${DEMO_EVENTS.length} events`);
   } else {
     console.log('Database already has events, skipping seed');
