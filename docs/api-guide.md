@@ -125,7 +125,29 @@ curl -s -X POST $API/bookings -H 'Content-Type: application/json' -H 'X-User-Id:
 # 409 INSUFFICIENT_INVENTORY for VIP, and the GA ticket was NOT held either (all-or-nothing)
 ```
 
-## 7. Hold expiry
+## 7. Pick seats, and two buyers clicking the same seat
+
+Choose exact seats with `ticketIds` (ids from the tickets list) instead of `quantity`:
+
+```bash
+SEATS=$(curl -s "$API/events/$EVENT_ID/tickets?tier=FRONT_ROW&limit=2" | jq -c '[.tickets[].id]')
+curl -s -X POST $API/bookings -H 'Content-Type: application/json' -H 'X-User-Id: emma.johnson' \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d "{\"eventId\":\"$EVENT_ID\",\"items\":[{\"tier\":\"FRONT_ROW\",\"ticketIds\":$SEATS}]}" \
+  | jq '{status, tickets: [.tickets[].seatLabel]}'     # exactly the two seats asked for
+```
+
+Now 50 buyers pick **the same** seat at the same moment:
+
+```bash
+SEAT=$(curl -s "$API/events/$EVENT_ID/tickets?tier=FRONT_ROW&limit=1" | jq -r '.tickets[0].id')
+seq 1 50 | xargs -P 50 -I{} curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/bookings \
+  -H 'Content-Type: application/json' -H 'X-User-Id: seat-user-{}' -H "Idempotency-Key: seat-{}" \
+  -d "{\"eventId\":\"$EVENT_ID\",\"items\":[{\"tier\":\"FRONT_ROW\",\"ticketIds\":[\"$SEAT\"]}]}" | sort | uniq -c
+# 1 x 201 and 49 x 409. Each 409 is SEAT_UNAVAILABLE with details.ticketIds: ["<that seat>"]
+```
+
+## 8. Hold expiry
 
 Restart the API with a 1-minute hold:
 
@@ -144,7 +166,7 @@ curl -s $API/bookings/$BOOKING_ID -H 'X-User-Id: emma.johnson' | jq .status   # 
 docker compose up -d backend              # back to the 5-minute hold
 ```
 
-## 8. Validation and privacy
+## 9. Validation and privacy
 
 ```bash
 curl -s -X POST $API/bookings -H 'Content-Type: application/json' -H 'X-User-Id: emma.johnson' -H 'Idempotency-Key: v1' \

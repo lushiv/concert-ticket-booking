@@ -109,6 +109,34 @@ export async function holdTickets(
   return rows.map((row) => row.id);
 }
 
+// Holds the exact seats the buyer chose. Unlike holdTickets there is no SKIP LOCKED: if another
+// buyer is mid-transaction on the same seat we wait for them (milliseconds), then the WHERE is
+// re-checked on the committed row, so the answer "this seat is taken" is always true.
+// Rows are locked in id order, so two buyers with overlapping seats cannot deadlock.
+export async function holdChosenTickets(
+  db: Db,
+  hold: { bookingId: string; tierId: string; ticketIds: string[]; expiresAt: string },
+): Promise<string[]> {
+  const { rows } = await db.query<{ id: string }>(
+    `WITH picked AS (
+       SELECT id
+       FROM tickets
+       WHERE id = ANY($1::bigint[])
+         AND tier_id = $2
+         AND (status = 'AVAILABLE' OR (status = 'HELD' AND hold_expires_at < now()))
+       ORDER BY id
+       FOR UPDATE
+     )
+     UPDATE tickets t
+     SET status = 'HELD', booking_id = $3, hold_expires_at = $4, updated_at = now()
+     FROM picked
+     WHERE t.id = picked.id
+     RETURNING t.id`,
+    [hold.ticketIds, hold.tierId, hold.bookingId, hold.expiresAt],
+  );
+  return rows.map((row) => row.id);
+}
+
 // Row lock serializes pay, cancel and the expiry job on the same booking.
 export async function findBookingForUpdate(db: Db, bookingId: string): Promise<LockedBooking | undefined> {
   const { rows } = await db.query<LockedBooking>(
@@ -183,12 +211,14 @@ export async function expireOverdueBookings(db: Db): Promise<number> {
   return rows[0]!.count;
 }
 
+// A hold past its end time reads as EXPIRED straight away, without waiting for the expiry job,
+// and its tickets are no longer listed (another buyer may already have them).
 export async function findBooking(db: Db, bookingId: string): Promise<(Booking & { userId: string }) | undefined> {
   const { rows } = await db.query<Booking & { userId: string }>(
     `SELECT b.id,
             b.event_id     AS "eventId",
             b.user_id      AS "userId",
-            b.status,
+            CASE WHEN b.status = 'PENDING_PAYMENT' AND b.expires_at <= now() THEN 'EXPIRED' ELSE b.status END AS status,
             b.total_cents  AS "totalCents",
             b.expires_at   AS "expiresAt",
             b.created_at   AS "createdAt",
@@ -202,7 +232,7 @@ export async function findBooking(db: Db, bookingId: string): Promise<(Booking &
                       'id', t.id::text, 'tier', tt.code, 'seatLabel', t.seat_label)
                     ORDER BY t.id), '[]')
              FROM tickets t JOIN ticket_tiers tt ON tt.id = t.tier_id
-             WHERE t.booking_id = b.id) AS tickets
+             WHERE t.booking_id = b.id AND (t.status = 'SOLD' OR t.hold_expires_at > now())) AS tickets
      FROM bookings b
      WHERE b.id = $1`,
     [bookingId],

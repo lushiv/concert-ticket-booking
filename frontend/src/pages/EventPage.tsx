@@ -3,9 +3,9 @@ import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { createBooking, eventQuery } from '../api/queries';
-import type { Tier, TierCode } from '../api/types';
+import type { BookingItem, Tier, TierCode } from '../api/types';
 import { Alert } from '../components/Alert';
-import { AvailableTickets } from '../components/AvailableTickets';
+import { AvailableTickets, type Seat } from '../components/AvailableTickets';
 import { Button } from '../components/Button';
 import { OrderSummary } from '../components/OrderSummary';
 import { QuantityStepper } from '../components/QuantityStepper';
@@ -17,6 +17,7 @@ import { TIER_DESCRIPTIONS, TIER_NAMES } from '../lib/tiers';
 import styles from './EventPage.module.css';
 
 type Quantities = Partial<Record<TierCode, number>>;
+type ChosenSeats = Partial<Record<TierCode, Seat[]>>;
 
 const LOW_STOCK = 10;
 
@@ -26,6 +27,7 @@ export function EventPage() {
   const queryClient = useQueryClient();
   const event = useQuery(eventQuery(eventId));
   const [quantities, setQuantities] = useState<Quantities>({});
+  const [seats, setSeats] = useState<ChosenSeats>({});
   const [notice, setNotice] = useState<{ tone: 'error' | 'warning'; text: string }>();
 
   // One Idempotency-Key per booking attempt. It is kept after a network failure, so retrying
@@ -33,7 +35,7 @@ export function EventPage() {
   const attemptKey = useRef<string | undefined>(undefined);
 
   const reserve = useMutation({
-    mutationFn: (items: { tier: TierCode; quantity: number }[]) => {
+    mutationFn: (items: BookingItem[]) => {
       attemptKey.current ??= crypto.randomUUID();
       return createBooking({ eventId, items, idempotencyKey: attemptKey.current });
     },
@@ -63,6 +65,18 @@ export function EventPage() {
         queryClient.invalidateQueries({ queryKey: ['events', eventId] });
         return;
       }
+      if (error.code === 'SEAT_UNAVAILABLE') {
+        const tier = error.details?.tier as TierCode;
+        const taken = new Set(error.details?.ticketIds as string[]);
+        const labels = (seats[tier] ?? []).filter((seat) => taken.has(seat.id)).map((seat) => seat.label);
+        setSeats((current) => ({ ...current, [tier]: current[tier]?.filter((seat) => !taken.has(seat.id)) }));
+        setNotice({
+          tone: 'warning',
+          text: `Sorry, ${labels.join(', ')} ${labels.length === 1 ? 'was' : 'were'} just taken by someone else. Please pick another seat. Nothing was reserved.`,
+        });
+        queryClient.invalidateQueries({ queryKey: ['events', eventId] });
+        return;
+      }
       setNotice({ tone: 'error', text: error.message });
     },
   });
@@ -79,19 +93,43 @@ export function EventPage() {
 
   const { tiers, maxTicketsPerTier } = event.data;
   const maxFor = (tier: Tier) => Math.min(tier.availableQuantity, maxTicketsPerTier);
-  // Availability refreshes in the background, so never send more than is shown as available.
+  // Chosen seats win over the stepper for that tier. Availability refreshes in the background,
+  // so a best-available quantity never goes above what is shown as available.
   const selected = tiers
-    .map((tier) => ({
-      tier: tier.code,
-      quantity: Math.min(quantities[tier.code] ?? 0, maxFor(tier)),
-      unitPriceCents: tier.priceCents,
-    }))
+    .map((tier) => {
+      const chosen = seats[tier.code] ?? [];
+      return chosen.length > 0
+        ? { tier: tier.code, quantity: chosen.length, unitPriceCents: tier.priceCents, seats: chosen }
+        : {
+            tier: tier.code,
+            quantity: Math.min(quantities[tier.code] ?? 0, maxFor(tier)),
+            unitPriceCents: tier.priceCents,
+          };
+    })
     .filter((line) => line.quantity > 0);
 
-  function changeQuantity(tier: TierCode, quantity: number) {
+  function startOver() {
     attemptKey.current = undefined;
     setNotice(undefined);
+  }
+
+  function changeQuantity(tier: TierCode, quantity: number) {
+    startOver();
     setQuantities((current) => ({ ...current, [tier]: quantity }));
+  }
+
+  function toggleSeat(tier: TierCode, seat: Seat) {
+    startOver();
+    setSeats((current) => {
+      const chosen = current[tier] ?? [];
+      const next = chosen.some((s) => s.id === seat.id) ? chosen.filter((s) => s.id !== seat.id) : [...chosen, seat];
+      return { ...current, [tier]: next.sort((a, b) => Number(a.id) - Number(b.id)) };
+    });
+  }
+
+  function clearSeats(tier: TierCode) {
+    startOver();
+    setSeats((current) => ({ ...current, [tier]: [] }));
   }
 
   return (
@@ -136,12 +174,21 @@ export function EventPage() {
                           : `${tier.availableQuantity} left`}
                       </span>
                     )}
-                    <QuantityStepper
-                      label={tier.name}
-                      value={Math.min(quantities[tier.code] ?? 0, maxFor(tier))}
-                      max={maxFor(tier)}
-                      onChange={(quantity) => changeQuantity(tier.code, quantity)}
-                    />
+                    {seats[tier.code]?.length ? (
+                      <p className={styles.chosen}>
+                        {seats[tier.code]!.length} {seats[tier.code]!.length === 1 ? 'seat' : 'seats'} chosen
+                        <button type="button" className={styles.link} onClick={() => clearSeats(tier.code)}>
+                          Clear
+                        </button>
+                      </p>
+                    ) : (
+                      <QuantityStepper
+                        label={tier.name}
+                        value={Math.min(quantities[tier.code] ?? 0, maxFor(tier))}
+                        max={maxFor(tier)}
+                        onChange={(quantity) => changeQuantity(tier.code, quantity)}
+                      />
+                    )}
                   </div>
                 </li>
               );
@@ -157,11 +204,17 @@ export function EventPage() {
           {selected.length === 0 ? (
             <p className={styles.muted}>Select tickets to see your total.</p>
           ) : (
-            <OrderSummary lines={selected} />
+            <OrderSummary lines={selected.map((line) => ({ ...line, seats: line.seats?.map((seat) => seat.label) }))} />
           )}
           {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
           <Button
-            onClick={() => reserve.mutate(selected.map(({ tier, quantity }) => ({ tier, quantity })))}
+            onClick={() =>
+              reserve.mutate(
+                selected.map(({ tier, quantity, seats }) =>
+                  seats ? { tier, ticketIds: seats.map((seat) => seat.id) } : { tier, quantity },
+                ),
+              )
+            }
             disabled={selected.length === 0}
             loading={reserve.isPending}
           >
@@ -171,7 +224,13 @@ export function EventPage() {
         </aside>
       </div>
 
-      <AvailableTickets eventId={eventId} tiers={tiers} />
+      <AvailableTickets
+        eventId={eventId}
+        tiers={tiers}
+        chosen={seats}
+        maxPerTier={maxTicketsPerTier}
+        onToggle={toggleSeat}
+      />
     </div>
   );
 }

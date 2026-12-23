@@ -14,11 +14,33 @@ export const createBookingHeadersSchema = userHeadersSchema.extend({
   }),
 });
 
+const bookingItemSchema = z
+  .object({
+    tier: tierCodeSchema,
+    quantity: z
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_TICKETS_PER_TIER)
+      .optional()
+      .describe('Best available: the server picks the tickets'),
+    ticketIds: z
+      .array(z.string().regex(/^\d+$/, 'Must be a ticket id'))
+      .min(1)
+      .max(MAX_TICKETS_PER_TIER)
+      .refine((ids) => new Set(ids).size === ids.length, { message: 'Each ticket can appear only once' })
+      .optional()
+      .describe('Chosen seats: ids from GET /api/events/{eventId}/tickets'),
+  })
+  .refine((item) => (item.quantity === undefined) !== (item.ticketIds === undefined), {
+    message: 'Send either quantity or ticketIds',
+  });
+
 export const createBookingBodySchema = z
   .object({
     eventId: z.uuid(),
     items: z
-      .array(z.object({ tier: tierCodeSchema, quantity: z.number().int().min(1).max(MAX_TICKETS_PER_TIER) }))
+      .array(bookingItemSchema)
       .min(1)
       .refine((items) => new Set(items.map((item) => item.tier)).size === items.length, {
         message: 'Each tier can appear only once',
@@ -28,7 +50,7 @@ export const createBookingBodySchema = z
     example: {
       eventId: '9b2f6c1e-4a8d-4f3b-a1c7-3e5d8f0b2a64',
       items: [
-        { tier: 'VIP', quantity: 2 },
+        { tier: 'VIP', ticketIds: ['41', '42'] },
         { tier: 'GA', quantity: 3 },
       ],
     },
@@ -45,7 +67,7 @@ export const payBodySchema = z
   })
   .meta({ example: { outcome: 'SUCCESS' } });
 
-export const bookingStatusSchema = z.enum(['PENDING_PAYMENT', 'CONFIRMED', 'EXPIRED', 'CANCELLED']);
+const bookingStatusSchema = z.enum(['PENDING_PAYMENT', 'CONFIRMED', 'EXPIRED', 'CANCELLED']);
 export type BookingStatus = z.infer<typeof bookingStatusSchema>;
 
 export const bookingSchema = z
@@ -89,8 +111,9 @@ export type Booking = z.infer<typeof bookingSchema>;
 export const bookingErrors = {
   notFound: errorResponse('Booking does not exist or belongs to another user', 'NOT_FOUND', 'Booking not found'),
   eventNotFound: errorResponse('Event does not exist', 'NOT_FOUND', 'Event not found'),
-  insufficientInventory: errorResponse(
-    'Not enough tickets left in a tier. Nothing was held.',
+  inventoryConflict: errorResponse(
+    'INSUFFICIENT_INVENTORY (not enough tickets left in a tier) or SEAT_UNAVAILABLE (a chosen seat was taken, ' +
+      'details.ticketIds lists which). Nothing was held.',
     'INSUFFICIENT_INVENTORY',
     'Only 1 VIP tickets available',
     { tier: 'VIP', available: 1 },

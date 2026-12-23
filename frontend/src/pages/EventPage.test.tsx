@@ -7,10 +7,17 @@ import { bookingId, eventDetails, eventId, pendingBooking } from '../test/fixtur
 import { renderWithProviders } from '../test/render';
 import { server } from '../test/server';
 
+const vipSeats = ['41', '42', '43'].map((id) => ({ id, tier: 'VIP', seatLabel: `VIP-00${id}`, priceCents: 10_000 }));
+
 function mockEvent(details = eventDetails) {
   server.use(
     http.get(`*/api/events/${eventId}`, () => HttpResponse.json(details)),
-    http.get(`*/api/events/${eventId}/tickets`, () => HttpResponse.json({ tickets: [], nextCursor: null })),
+    http.get(`*/api/events/${eventId}/tickets`, ({ request }) =>
+      HttpResponse.json({
+        tickets: new URL(request.url).searchParams.get('tier') === 'VIP' ? vipSeats : [],
+        nextCursor: null,
+      }),
+    ),
   );
 }
 
@@ -99,5 +106,69 @@ describe('EventPage', () => {
 
     expect(await screen.findByText(/Only 1 VIP tickets are left/)).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'VIP quantity' })).toHaveTextContent('1');
+  });
+
+  it('books the seats the user picked', async () => {
+    mockEvent();
+    let body: unknown;
+    server.use(
+      http.post('*/api/bookings', async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(pendingBooking(), { status: 201 });
+      }),
+      http.get(`*/api/bookings/${bookingId}`, () => HttpResponse.json(pendingBooking())),
+    );
+
+    renderWithProviders(<App />, { route: `/events/${eventId}` });
+    await userEvent.click(await screen.findByRole('button', { name: 'VIP-0043' }));
+    await userEvent.click(screen.getByRole('button', { name: 'VIP-0041' }));
+
+    expect(screen.getByRole('button', { name: 'VIP-0041' })).toHaveAttribute('aria-pressed', 'true');
+    const vip = screen.getByRole('heading', { name: 'VIP' }).closest('li')!;
+    expect(within(vip).getByText(/2 seats chosen/)).toBeInTheDocument();
+    expect(screen.getByRole('complementary')).toHaveTextContent('VIP-0041, VIP-0043');
+    expect(screen.getByRole('complementary')).toHaveTextContent('$200.00');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reserve tickets' }));
+    expect(await screen.findByRole('heading', { name: 'Complete your booking' })).toBeInTheDocument();
+    expect(body).toEqual({ eventId, items: [{ tier: 'VIP', ticketIds: ['41', '43'] }] });
+  });
+
+  it('explains which seat someone else took and drops it from the selection', async () => {
+    mockEvent();
+    server.use(
+      http.post('*/api/bookings', () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: 'SEAT_UNAVAILABLE',
+              message: 'Some chosen VIP seats are no longer available',
+              details: { tier: 'VIP', ticketIds: ['41'] },
+            },
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+
+    renderWithProviders(<App />, { route: `/events/${eventId}` });
+    await userEvent.click(await screen.findByRole('button', { name: 'VIP-0041' }));
+    await userEvent.click(screen.getByRole('button', { name: 'VIP-0042' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Reserve tickets' }));
+
+    expect(await screen.findByText(/VIP-0041 was just taken by someone else/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'VIP-0041' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText(/1 seat chosen/)).toBeInTheDocument();
+  });
+
+  it('clearing chosen seats brings back the quantity picker', async () => {
+    mockEvent();
+    renderWithProviders(<App />, { route: `/events/${eventId}` });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'VIP-0042' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+
+    expect(screen.getByRole('group', { name: 'VIP quantity' })).toBeInTheDocument();
+    expect(screen.getByText('Select tickets to see your total.')).toBeInTheDocument();
   });
 });
