@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import type pg from 'pg';
 import { pool, withTransaction } from './pool.js';
+import { DEMO_EVENTS } from './seed-data.js';
 
 type TierCodeKey = 'VIP' | 'FRONT_ROW' | 'GA';
 export type TierQuantities = Record<TierCodeKey, number>;
@@ -90,11 +91,16 @@ async function recordPastSales(
   );
 }
 
+/** Deletes every booking and event, then creates the demo concerts again. */
+export async function resetDemoData() {
+  await pool.query('TRUNCATE idempotency_keys, payments, booking_items, tickets, bookings, ticket_tiers, events');
+  for (const event of DEMO_EVENTS) await createEvent(event);
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { DEMO_EVENTS } = await import('./seed-data.js');
   const { rowCount } = await pool.query('SELECT 1 FROM events LIMIT 1');
   if (rowCount === 0) {
-    for (const event of DEMO_EVENTS) await createEvent(event);
+    await resetDemoData();
     console.log(`Seeded ${DEMO_EVENTS.length} events`);
   } else {
     console.log('Database already has events, skipping seed');

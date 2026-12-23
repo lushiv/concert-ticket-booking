@@ -7,7 +7,9 @@ import {
   serializerCompiler,
   validatorCompiler,
 } from 'fastify-type-provider-zod';
+import { config } from './config.js';
 import { bookingsRoutes } from './modules/bookings/bookings.routes.js';
+import { demoRoutes } from './modules/demo/demo.routes.js';
 import { eventsRoutes } from './modules/events/events.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { AppError } from './shared/errors.js';
@@ -59,6 +61,7 @@ export function buildApp(options: FastifyServerOptions = {}) {
   app.register(healthRoutes);
   app.register(eventsRoutes);
   app.register(bookingsRoutes);
+  if (config.DEMO_RESET) app.register(demoRoutes);
 
   return app;
 }

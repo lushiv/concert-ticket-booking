@@ -23,6 +23,7 @@ services:
       DATABASE_URL: postgres://tickets:tickets@postgres:5432/tickets
       PORT: 3000
       HOLD_MINUTES: ${HOLD_MINUTES:-5}
+      DEMO_RESET: 'true'
     ports:
       - '3000:3000'
     depends_on:

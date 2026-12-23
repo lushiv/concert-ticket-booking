@@ -70,6 +70,12 @@ describe('events', () => {
     expect(response.json().error.code).toBe('VALIDATION_ERROR');
   });
 
+  it('has no demo reset unless DEMO_RESET is on', async () => {
+    const response = await app.inject({ method: 'POST', url: '/api/demo/reset' });
+
+    expect(response.statusCode).toBe(404);
+  });
+
   it('returns 400 with the standard error shape for malformed JSON', async () => {
     const response = await app.inject({
       method: 'POST',
