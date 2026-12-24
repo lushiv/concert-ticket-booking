@@ -8,6 +8,7 @@ export async function findEvents(): Promise<Event[]> {
   const { rows } = await pool.query<Event>(
     `SELECT id, name, venue, city, timezone, starts_at AS "startsAt", description, image_url AS "imageUrl"
      FROM events
+     WHERE starts_at > now()
      ORDER BY starts_at`,
   );
   return rows;

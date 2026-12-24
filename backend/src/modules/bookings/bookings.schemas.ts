@@ -77,6 +77,12 @@ export const bookingSchema = z
     status: bookingStatusSchema,
     totalCents: z.number().int().describe('Calculated on the server from database prices'),
     expiresAt: z.iso.datetime().describe('Hold ends at this time if not paid'),
+    secondsLeft: z
+      .number()
+      .int()
+      .describe(
+        'Seconds until the hold ends, by the server clock (0 unless PENDING_PAYMENT). Count down from this instead of comparing expiresAt with the device clock, which may be wrong.',
+      ),
     createdAt: z.iso.datetime(),
     confirmedAt: z.iso.datetime().nullable(),
     items: z.array(z.object({ tier: tierCodeSchema, quantity: z.number().int(), unitPriceCents: z.number().int() })),
@@ -91,6 +97,7 @@ export const bookingSchema = z
       status: 'PENDING_PAYMENT',
       totalCents: 23000,
       expiresAt: '2026-12-22T10:05:00.000Z',
+      secondsLeft: 300,
       createdAt: '2026-12-22T10:00:00.000Z',
       confirmedAt: null,
       items: [
@@ -112,8 +119,8 @@ export const bookingErrors = {
   notFound: errorResponse('Booking does not exist or belongs to another user', 'NOT_FOUND', 'Booking not found'),
   eventNotFound: errorResponse('Event does not exist', 'NOT_FOUND', 'Event not found'),
   inventoryConflict: errorResponse(
-    'INSUFFICIENT_INVENTORY (not enough tickets left in a tier) or SEAT_UNAVAILABLE (a chosen seat was taken, ' +
-      'details.ticketIds lists which). Nothing was held.',
+    'INSUFFICIENT_INVENTORY (not enough tickets left in a tier), SEAT_UNAVAILABLE (a chosen seat was taken, ' +
+      'details.ticketIds lists which) or EVENT_STARTED (the concert has already started). Nothing was held.',
     'INSUFFICIENT_INVENTORY',
     'Only 1 VIP tickets available',
     { tier: 'VIP', available: 1 },

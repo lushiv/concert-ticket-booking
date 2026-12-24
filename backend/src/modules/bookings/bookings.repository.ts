@@ -47,10 +47,11 @@ export async function setIdempotencyKeyBooking(db: Db, userId: string, key: stri
 }
 
 export async function findTierPrices(db: Db, eventId: string) {
-  const { rows } = await db.query<{ id: string; code: TierCode; priceCents: number }>(
-    `SELECT id, code, price_cents AS "priceCents"
-     FROM ticket_tiers
-     WHERE event_id = $1`,
+  const { rows } = await db.query<{ id: string; code: TierCode; priceCents: number; eventStarted: boolean }>(
+    `SELECT tt.id, tt.code, tt.price_cents AS "priceCents", e.starts_at <= now() AS "eventStarted"
+     FROM ticket_tiers tt
+     JOIN events e ON e.id = tt.event_id
+     WHERE tt.event_id = $1`,
     [eventId],
   );
   return rows;
@@ -221,6 +222,8 @@ export async function findBooking(db: Db, bookingId: string): Promise<(Booking &
             CASE WHEN b.status = 'PENDING_PAYMENT' AND b.expires_at <= now() THEN 'EXPIRED' ELSE b.status END AS status,
             b.total_cents  AS "totalCents",
             b.expires_at   AS "expiresAt",
+            CASE WHEN b.status = 'PENDING_PAYMENT'
+                 THEN greatest(0, ceil(extract(epoch FROM b.expires_at - now())))::int ELSE 0 END AS "secondsLeft",
             b.created_at   AS "createdAt",
             b.confirmed_at AS "confirmedAt",
             (SELECT json_agg(json_build_object(

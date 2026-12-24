@@ -54,6 +54,7 @@ export async function createBooking(input: CreateBookingInput): Promise<{ bookin
     // Prices come from the database, never from the client.
     const tiers = await findTierPrices(client, input.eventId);
     if (tiers.length === 0) throw notFound('Event');
+    if (tiers[0]!.eventStarted) throw new AppError(409, 'EVENT_STARTED', 'This concert has already started');
 
     const lines = items.map((item) => {
       const tier = tiers.find((tier) => tier.code === item.tier);

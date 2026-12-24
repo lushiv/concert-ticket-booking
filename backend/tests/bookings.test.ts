@@ -23,6 +23,20 @@ describe('reserve', () => {
     expect(booking.status).toBe('PENDING_PAYMENT');
     expect(booking.totalCents).toBe(2 * 10_000 + 1 * 5_000 + 3 * 1_000);
     expect(booking.tickets).toHaveLength(6);
+    // Counted on the server clock, so a wrong device clock cannot shorten or stretch the hold.
+    expect(booking.secondsLeft).toBeGreaterThan(290);
+    expect(booking.secondsLeft).toBeLessThanOrEqual(300);
+  });
+
+  it('refuses a concert that has already started', async () => {
+    const eventId = await resetWithEvent({ VIP: 5 });
+    await pool.query(`UPDATE events SET starts_at = now() - interval '1 hour' WHERE id = $1`, [eventId]);
+
+    const response = await reserve(eventId, [{ tier: 'VIP', quantity: 1 }]);
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json().error.code).toBe('EVENT_STARTED');
+    expect(await ticketCounts('VIP')).toEqual({ AVAILABLE: 5 });
   });
 
   it('is all-or-nothing: if one tier is short, no tier is held', async () => {
