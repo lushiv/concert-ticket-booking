@@ -8,8 +8,8 @@ export const DEMO_EVENTS: EventSeed[] = [
     venue: 'Brooklyn Pier Arena',
     city: 'New York, USA',
     timezone: 'America/New_York',
-    startsAt: '2027-01-01T02:00:00Z', // Dec 31, 9:00 PM EST
-    description: 'Ring in 2027 with three stages of live music, a confetti drop at midnight and the city skyline.',
+    startsAt: '2028-01-01T02:00:00Z', // Dec 31, 9:00 PM EST
+    description: 'Ring in 2028 with three stages of live music, a confetti drop at midnight and the city skyline.',
     imageUrl: '/images/events/nye-new-york.jpg',
     quantities: { VIP: 100, FRONT_ROW: 200, GA: 2_000 },
     sold: { VIP: 0.97, FRONT_ROW: 0.9, GA: 0.75 },
@@ -19,7 +19,7 @@ export const DEMO_EVENTS: EventSeed[] = [
     venue: 'Harbourside Arena',
     city: 'Sydney, Australia',
     timezone: 'Australia/Sydney',
-    startsAt: '2026-12-31T09:00:00Z', // Dec 31, 8:00 PM AEDT
+    startsAt: '2027-12-31T09:00:00Z', // Dec 31, 8:00 PM AEDT
     description: 'One of the first New Year parties on the planet: electronic acts, lasers and harbour fireworks.',
     imageUrl: '/images/events/nye-sydney.jpg',
     quantities: { VIP: 100, FRONT_ROW: 200, GA: 3_000 },
@@ -30,7 +30,7 @@ export const DEMO_EVENTS: EventSeed[] = [
     venue: 'Shibuya Dome Hall',
     city: 'Tokyo, Japan',
     timezone: 'Asia/Tokyo',
-    startsAt: '2026-12-31T13:00:00Z', // Dec 31, 10:00 PM JST
+    startsAt: '2027-12-31T13:00:00Z', // Dec 31, 10:00 PM JST
     description: 'J-pop and rock headliners count down to the New Year under a full light show.',
     imageUrl: '/images/events/nye-tokyo.jpg',
     quantities: { VIP: 80, FRONT_ROW: 150, GA: 1_500 },
@@ -41,7 +41,7 @@ export const DEMO_EVENTS: EventSeed[] = [
     venue: 'Skyline Terrace',
     city: 'London, UK',
     timezone: 'Europe/London',
-    startsAt: '2026-12-31T21:00:00Z', // Dec 31, 9:00 PM GMT
+    startsAt: '2027-12-31T21:00:00Z', // Dec 31, 9:00 PM GMT
     description: 'DJs, sparklers and a view of the midnight fireworks over the Thames.',
     imageUrl: '/images/events/nye-london.jpg',
     quantities: { VIP: 50, FRONT_ROW: 100, GA: 800 },
@@ -52,7 +52,7 @@ export const DEMO_EVENTS: EventSeed[] = [
     venue: 'Riverside Jazz Club',
     city: 'London, UK',
     timezone: 'Europe/London',
-    startsAt: '2027-01-16T20:00:00Z', // Jan 16, 8:00 PM GMT
+    startsAt: '2028-01-16T20:00:00Z', // Jan 16, 8:00 PM GMT
     description: 'An intimate evening of modern jazz with a five-piece band and late-night jam session.',
     imageUrl: '/images/events/blue-note-london.jpg',
     quantities: { VIP: 30, FRONT_ROW: 60, GA: 200 },
@@ -63,7 +63,7 @@ export const DEMO_EVENTS: EventSeed[] = [
     venue: 'Sunset Strip Theatre',
     city: 'Los Angeles, USA',
     timezone: 'America/Los_Angeles',
-    startsAt: '2027-01-24T03:30:00Z', // Jan 23, 7:30 PM PST
+    startsAt: '2028-01-24T03:30:00Z', // Jan 23, 7:30 PM PST
     description: 'Acoustic sets from singer-songwriters in a small theatre. Seated tiers sold out fast.',
     imageUrl: '/images/events/golden-hour-la.jpg',
     quantities: { VIP: 20, FRONT_ROW: 40, GA: 300 },
@@ -74,7 +74,7 @@ export const DEMO_EVENTS: EventSeed[] = [
     venue: 'Beira-Mar Arena',
     city: 'Rio de Janeiro, Brazil',
     timezone: 'America/Sao_Paulo',
-    startsAt: '2027-02-07T01:00:00Z', // Feb 6, 10:00 PM BRT
+    startsAt: '2028-02-07T01:00:00Z', // Feb 6, 10:00 PM BRT
     description: 'A carnival-week night of samba-house and electronic music until sunrise.',
     imageUrl: '/images/events/electric-dreams-rio.jpg',
     quantities: { VIP: 100, FRONT_ROW: 200, GA: 2_500 },
@@ -85,7 +85,7 @@ export const DEMO_EVENTS: EventSeed[] = [
     venue: 'Valley Open Air Stage',
     city: 'Kathmandu, Nepal',
     timezone: 'Asia/Kathmandu',
-    startsAt: '2027-02-20T11:15:00Z', // Feb 20, 5:00 PM NPT
+    startsAt: '2028-02-20T11:15:00Z', // Feb 20, 5:00 PM NPT
     description: 'Rock bands from across South Asia play an open-air evening with mountain views.',
     imageUrl: '/images/events/himalayan-rock-kathmandu.jpg',
     quantities: { VIP: 50, FRONT_ROW: 100, GA: 1_000 },
@@ -96,7 +96,7 @@ export const DEMO_EVENTS: EventSeed[] = [
     venue: 'Philharmonic Garden',
     city: 'Berlin, Germany',
     timezone: 'Europe/Berlin',
-    startsAt: '2027-03-06T18:30:00Z', // Mar 6, 7:30 PM CET
+    startsAt: '2028-03-06T18:30:00Z', // Mar 6, 7:30 PM CET
     description: 'A full orchestra plays film scores and classical favourites in a lantern-lit garden.',
     imageUrl: '/images/events/symphony-berlin.jpg',
     quantities: { VIP: 60, FRONT_ROW: 120, GA: 600 },

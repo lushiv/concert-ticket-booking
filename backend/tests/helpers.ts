@@ -12,7 +12,7 @@ export async function resetWithEvent(quantities: Partial<TierQuantities>, sold?:
     venue: 'Test Hall',
     city: 'New York, USA',
     timezone: 'America/New_York',
-    startsAt: '2027-07-15T23:30:00Z',
+    startsAt: '2099-07-15T23:30:00Z',
     description: '',
     imageUrl: null,
     quantities: { VIP: 0, FRONT_ROW: 0, GA: 0, ...quantities },

@@ -27,6 +27,7 @@ export function pendingBooking(overrides: Partial<Booking> = {}): Booking {
     status: 'PENDING_PAYMENT',
     totalCents: 23_000,
     expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
+    secondsLeft: 300,
     createdAt: new Date().toISOString(),
     confirmedAt: null,
     items: [

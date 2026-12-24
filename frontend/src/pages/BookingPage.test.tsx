@@ -37,6 +37,17 @@ describe('BookingPage', () => {
     expect(screen.getByText('Total paid')).toBeInTheDocument();
   });
 
+  it('counts down from the server, so a device clock set ahead does not end the hold early', async () => {
+    // On a device 6 minutes ahead, expiresAt already looks past, but the server says 300 s are left.
+    const booking = pendingBooking({ expiresAt: new Date(Date.now() - 60_000).toISOString(), secondsLeft: 300 });
+    server.use(http.get(`*/api/bookings/${bookingId}`, () => HttpResponse.json(booking)));
+
+    renderWithProviders(<App />, { route: `/bookings/${bookingId}` });
+
+    expect(await screen.findByText(/Your tickets are held for/)).toHaveTextContent(/[45]:\d\d/);
+    expect(screen.getByRole('button', { name: 'Pay $230.00' })).toBeEnabled();
+  });
+
   it('shows that an expired hold released the tickets', async () => {
     server.use(http.get(`*/api/bookings/${bookingId}`, () => HttpResponse.json(pendingBooking({ status: 'EXPIRED' }))));
 

@@ -54,6 +54,15 @@ describe('events', () => {
     expect(booking.tickets.map((ticket: { seatLabel: string }) => ticket.seatLabel)).toEqual(['VIP-0008', 'VIP-0009']);
   });
 
+  it('lists only concerts that have not started yet', async () => {
+    const eventId = await resetWithEvent({ VIP: 1 });
+    expect((await app.inject({ url: '/api/events' })).json()).toHaveLength(1);
+
+    await pool.query(`UPDATE events SET starts_at = now() - interval '1 hour' WHERE id = $1`, [eventId]);
+
+    expect((await app.inject({ url: '/api/events' })).json()).toEqual([]);
+  });
+
   it('returns 404 for an unknown event', async () => {
     const response = await app.inject({ url: '/api/events/00000000-0000-4000-8000-000000000000' });
 

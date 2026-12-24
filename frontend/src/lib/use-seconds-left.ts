@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 
-/** Seconds until `isoTime`, updated every second. Display only: the server enforces the real expiry. */
-export function useSecondsLeft(isoTime: string): number {
+/**
+ * Counts down from the server's `secondsLeft`. The device clock is only used to measure how much time
+ * has passed since the booking was received, so a device clock that is set wrong does not matter.
+ * Display only: the server enforces the real expiry.
+ */
+export function useSecondsLeft(secondsLeft: number, receivedAt: number): number {
   const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
@@ -9,5 +13,5 @@ export function useSecondsLeft(isoTime: string): number {
     return () => clearInterval(timer);
   }, []);
 
-  return Math.max(0, Math.ceil((Date.parse(isoTime) - now) / 1_000));
+  return Math.max(0, Math.ceil(secondsLeft - (now - receivedAt) / 1_000));
 }
