@@ -34,6 +34,9 @@ all bookings and restores the concerts. It calls `POST /api/demo/reset`, which o
 API runs with `DEMO_RESET=true`. docker-compose and `.env.example` turn it on for local testing; it
 is off by default. It deletes every user's bookings, so it must never be on in a real deployment.
 
+If port 5432 is already used on your machine, start with `POSTGRES_PORT=5433 docker compose up -d --build`.
+The app does not need that port; it is only published for local development and tests.
+
 To see the race yourself, open the same concert in two browser tabs, pick a different user in each
 header, choose the same VIP seat in both and press **Reserve tickets** in both. One tab gets the
 seat, the other is told it was just taken. The [browser test guide](docs/browser-test-guide.md) has
@@ -206,18 +209,22 @@ The backend tests run against a real Postgres ([backend/tests](backend/tests)). 
 If you remove `FOR UPDATE SKIP LOCKED` from `holdTickets`, or `FOR UPDATE` from `holdChosenTickets`,
 these tests fail.
 
-`npm run load:race -w backend` runs the same races over HTTP against the Docker stack. On a laptop
-with one API process:
+`npm run load:race -w backend` runs the same races over HTTP against the Docker stack, with one API
+process on a laptop. The correctness results were the same in every run; the timings vary between
+runs and machines, so they are shown as the range seen across several runs:
 
-| Scenario                               | Result                                            |
-| -------------------------------------- | ------------------------------------------------- |
-| 300 buyers for the last 3 VIP tickets  | 3 booked, 297 sold out, no duplicates, p95 258 ms |
-| 300 buyers click the same seat         | 1 booked, 299 told it was taken, p95 124 ms       |
-| 1,000 buyers at the same moment        | 3 booked, no duplicates, p95 1,463 ms             |
-| The same request sent 20 times at once | one booking                                       |
+| Scenario                               | Result (every run)                  | p95 across runs  |
+| -------------------------------------- | ----------------------------------- | ---------------- |
+| 300 buyers for the last 3 VIP tickets  | 3 tickets booked, no duplicates     | 258 - 602 ms     |
+| 300 buyers click the same seat         | 1 got it, 299 told it was taken     | 124 - 295 ms     |
+| 1,000 buyers for the last 3 VIP tickets | 3 tickets booked, no duplicates    | 506 - 1,463 ms   |
+| 1,000 buyers click the same seat       | 1 got it, 999 told it was taken     | 293 - 670 ms     |
+| The same request sent 20 times at once | one booking                         |                  |
 
-The 1,000-buyer p95 is mostly requests waiting for one of 20 database connections, not database
-work. That is why the scaling plan below adds API instances and a waiting room.
+These are extreme bursts: hundreds of requests arriving in the same instant at one process with 20
+database connections. Most of that time is waiting for a free connection, not database work, so a
+single process can go over 500 ms. The scaling plan below keeps the number of bookings in flight
+bounded (more API instances, PgBouncer and a waiting room), which is what the 500 ms target relies on.
 
 ## Scaling and availability
 
@@ -258,6 +265,11 @@ on average, with 10-50x peaks when a big show goes on sale. Most traffic is read
 - API instances in at least three availability zones; managed Postgres with a synchronous standby
   and automatic failover.
 - Idempotency keys make it safe for clients to retry a booking that timed out during a failover.
+- The API survives a database restart or failover: a dropped connection is logged and replaced
+  instead of crashing the process, and containers restart on their own. This part is built, and
+  tested with `docker compose restart postgres`.
+- The checkout timer counts down from the server's `secondsLeft`, not the device clock, so users
+  with a wrong clock are not locked out of paying.
 - Rolling deploys, and migrations done in expand-then-contract steps.
 - If the database is down, browsing still works from the CDN and booking says "try again". If the
   payment provider is down, holds stay and a circuit breaker stops the calls piling up.
@@ -268,7 +280,8 @@ on average, with 10-50x peaks when a big show goes on sale. Most traffic is read
 **Booking p95 under 500 ms.** Reserving is one short transaction (4 queries plus 2 per tier) with
 no external calls; payment is a separate request. Best-available buyers never wait on each other,
 and a chosen seat waits only for the one transaction holding it. Pool sizing and the waiting room
-keep the number of bookings in flight bounded, which is what keeps p95 flat. A user far from the
+keep the number of bookings in flight bounded, which is what keeps p95 flat (the load test above
+shows what happens without that). A user far from the
 event's region adds up to ~200 ms of network time, which still fits.
 
 ## Decisions and trade-offs

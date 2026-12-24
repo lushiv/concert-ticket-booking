@@ -30,7 +30,7 @@ export function BookingPage() {
 
   switch (booking.data.status) {
     case 'PENDING_PAYMENT':
-      return <Checkout booking={booking.data} />;
+      return <Checkout booking={booking.data} receivedAt={booking.dataUpdatedAt} />;
     case 'CONFIRMED':
       return <Confirmation booking={booking.data} />;
     case 'EXPIRED':
@@ -52,9 +52,9 @@ export function BookingPage() {
   }
 }
 
-function Checkout({ booking }: { booking: Booking }) {
+function Checkout({ booking, receivedAt }: { booking: Booking; receivedAt: number }) {
   const queryClient = useQueryClient();
-  const secondsLeft = useSecondsLeft(booking.expiresAt);
+  const secondsLeft = useSecondsLeft(booking.secondsLeft, receivedAt);
   const [error, setError] = useState<string>();
 
   const showBooking = (updated: Booking) => {

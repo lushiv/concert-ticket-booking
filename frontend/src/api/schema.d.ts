@@ -374,6 +374,8 @@ export interface paths {
                              * @description Hold ends at this time if not paid
                              */
                             expiresAt: string;
+                            /** @description Seconds until the hold ends, by the server clock (0 unless PENDING_PAYMENT). Count down from this instead of comparing expiresAt with the device clock, which may be wrong. */
+                            secondsLeft: number;
                             /** Format: date-time */
                             createdAt: string;
                             /** Format: date-time */
@@ -428,7 +430,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description INSUFFICIENT_INVENTORY (not enough tickets left in a tier) or SEAT_UNAVAILABLE (a chosen seat was taken, details.ticketIds lists which). Nothing was held. */
+                /** @description INSUFFICIENT_INVENTORY (not enough tickets left in a tier), SEAT_UNAVAILABLE (a chosen seat was taken, details.ticketIds lists which) or EVENT_STARTED (the concert has already started). Nothing was held. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -527,6 +529,8 @@ export interface paths {
                              * @description Hold ends at this time if not paid
                              */
                             expiresAt: string;
+                            /** @description Seconds until the hold ends, by the server clock (0 unless PENDING_PAYMENT). Count down from this instead of comparing expiresAt with the device clock, which may be wrong. */
+                            secondsLeft: number;
                             /** Format: date-time */
                             createdAt: string;
                             /** Format: date-time */
@@ -682,6 +686,8 @@ export interface paths {
                              * @description Hold ends at this time if not paid
                              */
                             expiresAt: string;
+                            /** @description Seconds until the hold ends, by the server clock (0 unless PENDING_PAYMENT). Count down from this instead of comparing expiresAt with the device clock, which may be wrong. */
+                            secondsLeft: number;
                             /** Format: date-time */
                             createdAt: string;
                             /** Format: date-time */
@@ -775,6 +781,8 @@ export interface paths {
                              * @description Hold ends at this time if not paid
                              */
                             expiresAt: string;
+                            /** @description Seconds until the hold ends, by the server clock (0 unless PENDING_PAYMENT). Count down from this instead of comparing expiresAt with the device clock, which may be wrong. */
+                            secondsLeft: number;
                             /** Format: date-time */
                             createdAt: string;
                             /** Format: date-time */

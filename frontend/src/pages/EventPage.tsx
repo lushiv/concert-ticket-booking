@@ -45,8 +45,10 @@ export function EventPage() {
       navigate(`/bookings/${booking.id}`);
     },
     onError: (error) => {
-      if (!(error instanceof ApiError)) {
-        setNotice({ tone: 'error', text: 'Network problem. Please try again, you will not be booked twice.' });
+      // No answer, or a 5xx such as a gateway timeout: the booking may exist on the server, so the
+      // key is kept and a retry returns that booking. A 4xx is a final answer, so the key is dropped.
+      if (!(error instanceof ApiError) || error.status >= 500) {
+        setNotice({ tone: 'error', text: 'Something went wrong. Please try again, you will not be booked twice.' });
         return;
       }
       attemptKey.current = undefined;

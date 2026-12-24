@@ -81,6 +81,31 @@ describe('EventPage', () => {
     expect(request?.key).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it('retries with the same Idempotency-Key after a gateway timeout, so no second booking is made', async () => {
+    mockEvent();
+    const keys: (string | null)[] = [];
+    server.use(
+      http.post('*/api/bookings', ({ request }) => {
+        keys.push(request.headers.get('idempotency-key'));
+        // The first attempt may have been booked on the server, but the browser only sees a 504.
+        return keys.length === 1
+          ? new HttpResponse(null, { status: 504 })
+          : HttpResponse.json(pendingBooking(), { status: 201 });
+      }),
+      http.get(`*/api/bookings/${bookingId}`, () => HttpResponse.json(pendingBooking())),
+    );
+
+    renderWithProviders(<App />, { route: `/events/${eventId}` });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add one VIP ticket' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Reserve tickets' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('you will not be booked twice');
+    await userEvent.click(screen.getByRole('button', { name: 'Reserve tickets' }));
+
+    expect(await screen.findByRole('heading', { name: 'Complete your booking' })).toBeInTheDocument();
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toBe(keys[0]);
+  });
+
   it('explains and adjusts the selection when someone else bought the tickets first', async () => {
     mockEvent();
     server.use(
