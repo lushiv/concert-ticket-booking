@@ -3,6 +3,11 @@
 A small ticket booking app for concerts with three tiers: VIP ($100), Front Row ($50) and General
 Admission ($10). The main goal is that two people can never book the same ticket.
 
+[![Watch the demo video](docs/images/demo-video.jpg)](https://drive.google.com/file/d/1ctqpdMLyEc09jPeq31uBfYEOrs6iOl8s/view?usp=sharing)
+
+**[Watch the demo video](https://drive.google.com/file/d/1ctqpdMLyEc09jPeq31uBfYEOrs6iOl8s/view?usp=sharing)**:
+the whole app, then two users booking the same seat and the last tickets at the same moment.
+
 - Frontend: React, TypeScript, Vite, TanStack Query
 - Backend: Node.js, TypeScript, Fastify
 - Database: PostgreSQL
